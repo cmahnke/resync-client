@@ -15,8 +15,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.check.json --noEmit",
+    "pretest": "npm run clean && npm run build -w @projektemacher/resync-protocol && npm run build",
     "test": "node --test tests/*.test.mjs",
-    "prebuild": "npm run build -w @projektemacher/resync-protocol"
+    "prebuild": "npm run build -w @projektemacher/resync-protocol",
+    "clean": "rimraf dist"
   },
   "dependencies": {
     "@projektemacher/resync-protocol": "0.1.0",
@@ -24,7 +26,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.11",
-    "typescript": "6.0.2"
+    "typescript": "6.0.3"
   },
   "repository": {
     "type": "git",

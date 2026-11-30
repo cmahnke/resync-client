@@ -27,7 +27,9 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "clean": "rimraf packages/protocol/dist packages/protocol/coverage packages/cli/dist gui/dist pages/dist",
+    "clean:force": "rimraf node_modules packages/protocol/dist packages/protocol/coverage packages/cli/dist gui/dist pages/dist gui/src-tauri/target"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -35,6 +37,7 @@
     "eslint-config-prettier": "10.1.9",
     "prettier": "3.10.1",
     "typescript-eslint": "8.74.0",
-    "globals": "17.14.0"
+    "globals": "17.14.0",
+    "rimraf": "6.1.4"
   }
 }
