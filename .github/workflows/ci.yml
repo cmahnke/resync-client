@@ -71,6 +71,8 @@ jobs:
         run: npm ci
       - name: Bundle Node runtime for sidecar
         run: npm run bundle:node
+      - name: Build packages
+        run: npm run build:packages
       - name: Tauri build
         run: npm run tauri:build
       - name: Check Tauri shell
