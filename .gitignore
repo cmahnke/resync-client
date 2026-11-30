@@ -1,0 +1,14 @@
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+.DS_Store
+**/dist/
+protocol/dist/
+gui/dist/
+gui/src-tauri/gen/
+gui/src-tauri/binaries/
+gui/src-tauri/target/
+app.log
+
+coverage/

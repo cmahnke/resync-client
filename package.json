@@ -1,0 +1,40 @@
+{
+  "name": "resync-client",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "packages/protocol",
+    "packages/cli",
+    "gui",
+    "pages"
+  ],
+  "scripts": {
+    "install:deps": "npm install",
+    "typecheck": "npm run typecheck -w @projektemacher/resync-protocol -w @projektemacher/resync-cli -w resync-gui -w @projektemacher/resync-pages",
+    "build": "npm run build -w @projektemacher/resync-protocol -w @projektemacher/resync-cli -w resync-gui -w @projektemacher/resync-pages",
+    "test": "npm run test -w @projektemacher/resync-protocol && npm run test -w @projektemacher/resync-cli",
+    "tauri:dev": "npm run tauri:dev -w resync-gui",
+    "tauri:build": "npm run tauri:build -w resync-gui",
+    "tauri:info": "npm run tauri:info -w resync-gui",
+    "gui:dev": "npm run build -w @projektemacher/resync-protocol && npm run dev -w resync-gui",
+    "gui:preview": "npm run build -w @projektemacher/resync-protocol && npm run build -w resync-gui && npm run preview -w resync-gui",
+    "pages:dev": "npm run build -w @projektemacher/resync-protocol && npm run dev -w @projektemacher/resync-pages",
+    "pages:build": "npm run build -w @projektemacher/resync-protocol && npm run build -w @projektemacher/resync-pages",
+    "pages:preview": "npm run build -w @projektemacher/resync-protocol && npm run build -w @projektemacher/resync-pages && npm run preview -w @projektemacher/resync-pages",
+    "build:packages": "npm run build --workspace @projektemacher/resync-protocol && npm run build --workspace @projektemacher/resync-cli",
+    "bundle:node": "node scripts/fetch-node.mjs",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "prettier": "3.10.1",
+    "typescript-eslint": "8.74.0",
+    "globals": "17.14.0"
+  }
+}

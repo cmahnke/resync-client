@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ResourceSync Client</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">ResourceSync <span>Client</span></div>
+      <input id="source-url" type="url" placeholder="https://example.org/" aria-label="Source site URL" />
+      <button id="discover" class="primary">Discover</button>
+      <button id="sync-all">Sync all</button>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <section data-collapsible-section>
+          <h3>
+            <button type="button" class="section-toggle" aria-expanded="false" aria-controls="candidates discovery-status">
+              <span>Discovery</span>
+            </button>
+          </h3>
+          <div class="section-body" hidden>
+            <div id="candidates" class="list"></div>
+            <div id="discovery-status" class="status"></div>
+          </div>
+        </section>
+        <section data-collapsible-section>
+          <h3>
+            <button type="button" class="section-toggle" aria-expanded="false" aria-controls="capabilities">
+              <span>Capabilities</span>
+            </button>
+          </h3>
+          <div id="capabilities" class="list section-body" hidden></div>
+        </section>
+        <section id="spec-toc-section" data-collapsible-section hidden>
+          <h3>
+            <button type="button" class="section-toggle" aria-expanded="false" aria-controls="spec-toc">
+              <span>Specification contents</span>
+            </button>
+          </h3>
+          <div id="spec-toc" class="list section-body" hidden></div>
+        </section>
+      </aside>
+
+      <main>
+        <nav class="tabs">
+          <button data-tab="resources" class="active">Resources</button>
+          <button data-tab="changes">Changes</button>
+          <button data-tab="downloads">Downloads</button>
+          <button data-tab="specification">Specification</button>
+        </nav>
+
+        <section id="tab-resources" class="tab-panel active">
+          <div class="toolbar">
+            <input id="resource-filter" type="search" placeholder="Filter by URI, hash or type" />
+            <button id="download-selected">Download selected</button>
+          </div>
+          <div id="resources-table" class="table-wrap"></div>
+          <div id="resource-detail" class="detail"></div>
+        </section>
+
+        <section id="tab-changes" class="tab-panel">
+          <div class="toolbar">
+            <select id="change-filter">
+              <option value="">All changes</option>
+              <option value="created">Created</option>
+              <option value="updated">Updated</option>
+              <option value="deleted">Deleted</option>
+            </select>
+            <button id="sync-changes">Apply changes</button>
+          </div>
+          <div id="changes-table" class="table-wrap"></div>
+        </section>
+
+        <section id="tab-downloads" class="tab-panel">
+          <div class="toolbar">
+            <input id="destination" type="text" placeholder="Destination directory" />
+            <button id="choose-destination">Choose folder</button>
+            <label><input id="overwrite" type="checkbox" /> Overwrite</label>
+          </div>
+          <div id="download-log" class="log"></div>
+        </section>
+
+        <section id="tab-specification" class="tab-panel">
+          <iframe id="spec-frame" title="ResourceSync specification"></iframe>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

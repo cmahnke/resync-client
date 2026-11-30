@@ -1,0 +1,7 @@
+node_modules
+**/dist
+**/target
+**/gen
+**/coverage
+package-lock.json
+gui/src-tauri/binaries

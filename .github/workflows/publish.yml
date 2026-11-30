@@ -1,0 +1,119 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.diff.outputs.matrix }}
+      any: ${{ steps.diff.outputs.any }}
+      dirs: ${{ steps.diff.outputs.dirs }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - id: base
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -n "$RELEASE_TAG" ]; then
+            previous=$(git describe --tags --abbrev=0 "$RELEASE_TAG^" 2>/dev/null || true)
+          else
+            previous=$(git describe --tags --abbrev=0 HEAD 2>/dev/null || true)
+          fi
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+      - id: diff
+        run: node scripts/ci-publish-guard.mjs "${{ steps.base.outputs.previous }}"
+
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: [ci, guard]
+    if: needs.guard.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.guard.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Ensure npm supports trusted publishing
+        run: npm install -g npm@latest
+      - run: npm ci
+      - name: Build
+        run: npm run build:packages
+      - id: check_npm
+        name: Check npmjs for this version
+        working-directory: ${{ matrix.dir }}
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          OUT=$(npm view "$NAME@$VERSION" version --registry=https://registry.npmjs.org --loglevel=error 2>&1) || true
+          if [ "$OUT" = "$VERSION" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif echo "$OUT" | grep -q "E404"; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::npm view failed unexpectedly: $OUT"
+            exit 1
+          fi
+      - name: Publish ${{ matrix.name }} to npmjs
+        if: steps.check_npm.outputs.exists != 'true'
+        run: npm publish --workspace "${{ matrix.dir }}" --provenance
+      - name: Skip notice (already on npmjs)
+        if: steps.check_npm.outputs.exists == 'true'
+        run: echo "${{ matrix.name }} already on npmjs, skipping publish"
+
+  publish-gpr:
+    needs: [ci, guard]
+    if: needs.guard.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.guard.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@cmahnke"
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build:packages
+      - name: Rename scope for GitHub Packages (must match the owner)
+        run: |
+          node -e "
+            const fs = require('fs');
+            const file = '${{ matrix.dir }}/package.json';
+            const p = JSON.parse(fs.readFileSync(file, 'utf8'));
+            p.name = p.name.replace('@projektemacher/', '@cmahnke/');
+            fs.writeFileSync(file, JSON.stringify(p, null, 2) + '\n');
+          "
+      - name: Publish ${{ matrix.name }} to GitHub Packages
+        run: npm publish --access public
+        working-directory: ${{ matrix.dir }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

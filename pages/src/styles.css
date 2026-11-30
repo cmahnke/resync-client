@@ -1,0 +1,114 @@
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #14202e;
+  background: #f6f8fb;
+}
+body {
+  margin: 0;
+}
+.page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 28px 20px 60px;
+}
+header h1 {
+  margin-bottom: 4px;
+}
+header p,
+.status {
+  color: #5b6b7f;
+}
+form {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0 8px;
+}
+input {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 15px;
+}
+button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #2b6cb0;
+  color: #fff;
+  cursor: pointer;
+}
+button:hover {
+  background: #245a91;
+}
+section {
+  margin-top: 26px;
+}
+h2 {
+  font-size: 16px;
+}
+.panel {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px;
+  overflow: auto;
+  max-height: 320px;
+}
+.detection {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 6px 12px;
+  max-height: none;
+}
+.detection dt {
+  color: #5b6b7f;
+  font-size: 13px;
+}
+.detection dd {
+  margin: 0;
+  word-break: break-all;
+  font-size: 13px;
+}
+.detected {
+  color: #166534;
+  font-weight: 600;
+}
+.not-detected {
+  color: #991b1b;
+  font-weight: 600;
+}
+.row {
+  padding: 5px 0;
+  border-bottom: 1px solid #eef2f7;
+  font-size: 13px;
+  word-break: break-all;
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: #e0e7ff;
+  color: #3730a3;
+  font-size: 11px;
+}
+.badge.deleted {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.error {
+  color: #b91c1c;
+}
+footer {
+  margin-top: 40px;
+  font-size: 13px;
+}
+code {
+  background: #e8edf3;
+  padding: 1px 4px;
+  border-radius: 4px;
+}

@@ -1,0 +1,36 @@
+{
+  "name": "@projektemacher/resync-cli",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Command-line client for the ResourceSync framework, used by the resync GUI as a headless sidecar.",
+  "bin": {
+    "resync-cli": "./dist/bin.js"
+  },
+  "main": "./dist/bin.js",
+  "module": "./dist/bin.js",
+  "types": "./dist/bin.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@projektemacher/resync-protocol": "0.1.0",
+    "commander": "15.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/projektemacher/resync-client.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
