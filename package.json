@@ -6,22 +6,16 @@
   "workspaces": [
     "packages/protocol",
     "packages/cli",
-    "gui",
-    "pages"
+    "gui"
   ],
   "scripts": {
     "install:deps": "npm install",
-    "typecheck": "npm run typecheck -w @projektemacher/resync-protocol -w @projektemacher/resync-cli -w resync-gui -w @projektemacher/resync-pages",
-    "build": "npm run build -w @projektemacher/resync-protocol -w @projektemacher/resync-cli -w resync-gui -w @projektemacher/resync-pages",
+    "typecheck": "npm run typecheck -w @projektemacher/resync-protocol -w @projektemacher/resync-cli -w resync-gui",
+    "build": "npm run build -w @projektemacher/resync-protocol -w @projektemacher/resync-cli -w resync-gui",
     "test": "npm run test -w @projektemacher/resync-protocol && npm run test -w @projektemacher/resync-cli",
     "tauri:dev": "npm run tauri:dev -w resync-gui",
     "tauri:build": "npm run tauri:build -w resync-gui",
     "tauri:info": "npm run tauri:info -w resync-gui",
-    "gui:dev": "npm run build -w @projektemacher/resync-protocol && npm run dev -w resync-gui",
-    "gui:preview": "npm run build -w @projektemacher/resync-protocol && npm run build -w resync-gui && npm run preview -w resync-gui",
-    "pages:dev": "npm run build -w @projektemacher/resync-protocol && npm run dev -w @projektemacher/resync-pages",
-    "pages:build": "npm run build -w @projektemacher/resync-protocol && npm run build -w @projektemacher/resync-pages",
-    "pages:preview": "npm run build -w @projektemacher/resync-protocol && npm run build -w @projektemacher/resync-pages && npm run preview -w @projektemacher/resync-pages",
     "build:packages": "npm run build --workspace @projektemacher/resync-protocol && npm run build --workspace @projektemacher/resync-cli",
     "bundle:node": "node scripts/fetch-node.mjs",
     "lint": "eslint .",
@@ -29,7 +23,11 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "clean": "rimraf packages/protocol/dist packages/protocol/coverage packages/cli/dist gui/dist pages/dist",
-    "clean:force": "rimraf node_modules packages/protocol/dist packages/protocol/coverage packages/cli/dist gui/dist pages/dist gui/src-tauri/target"
+    "clean:force": "rimraf node_modules packages/protocol/dist packages/protocol/coverage packages/cli/dist gui/dist pages/dist gui/src-tauri/target",
+    "pages:dev": "npm run build -w @projektemacher/resync-protocol && vite",
+    "pages:build": "npm run build -w @projektemacher/resync-protocol && vite build",
+    "pages:preview": "npm run build -w @projektemacher/resync-protocol && vite build && vite preview",
+    "docs": "typedoc --options packages/protocol/typedoc.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -38,6 +36,8 @@
     "prettier": "3.10.1",
     "typescript-eslint": "8.74.0",
     "globals": "17.14.0",
-    "rimraf": "6.1.4"
+    "rimraf": "6.1.4",
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1"
   }
 }

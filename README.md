@@ -9,7 +9,6 @@ A TypeScript implementation of the [ResourceSync Framework Specification](https:
 | [`@projektemacher/resync-protocol`](packages/protocol) | Browser-safe TypeScript library: discovery, capability/resource/change lists, downloads, sync state, spec-page rewriting. Full Vitest suite. | npm       |
 | [`@projektemacher/resync-cli`](packages/cli)           | Commander-based CLI used directly or as the GUI headless sidecar.                                                                            | npm       |
 | [`resync-gui`](gui)                                    | Tauri 2 desktop app (vanilla TypeScript frontend, minimal Rust shell).                                                                       | no        |
-| [`@projektemacher/resync-pages`](pages)                | GitHub Pages site that inspects a repository using the protocol library.                                                                     | no        |
 
 ## Install
 
@@ -65,6 +64,8 @@ Enter a site URL, choose one of the discovered candidates, then open a Resource 
 ## GitHub Pages inspector
 
 Run locally with `npm run pages:dev` (or build with `npm run pages:build`).
+
+Generate the protocol API reference with `npm run docs` (output under `docs/api`).
 
 `pages/` is a Vite site that imports `@projektemacher/resync-protocol` directly and runs discovery/list/changes in the browser. It is deployed by `.github/workflows/pages.yml`. Browser CORS rules may block some sources; use the CLI or desktop app for unrestricted discovery.
 

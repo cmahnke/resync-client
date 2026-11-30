@@ -5,3 +5,6 @@ node_modules
 **/coverage
 package-lock.json
 gui/src-tauri/binaries
+
+docs/api/
+dist/

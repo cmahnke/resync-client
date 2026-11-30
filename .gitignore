@@ -12,3 +12,5 @@ gui/src-tauri/target/
 app.log
 
 coverage/
+
+docs/api/
