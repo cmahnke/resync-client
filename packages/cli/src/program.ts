@@ -1,7 +1,14 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import { discoverFromSiteUrl, downloadResources, getCapabilityList, getChangeList, getResourceList } from "@projektemacher/resync-protocol";
-import type { CapabilityEntry, DiscoveryMethod, DiscoveryResult, ResyncEnvironment } from "@projektemacher/resync-protocol";
+import type {
+  CapabilityEntry,
+  DiscoveryMethod,
+  DiscoveryResult,
+  DownloadEvent,
+  Resource,
+  ResyncEnvironment
+} from "@projektemacher/resync-protocol";
 import { createCliEnvironment, createCliWriter } from "./fs.js";
 
 interface GlobalOptions {
@@ -53,7 +60,7 @@ async function findCapability(result: DiscoveryResult, capability: string): Prom
     if (candidate.kind !== "capability-list") continue;
     try {
       const list = await getCapabilityList(candidate.url, { environment: env() });
-      const entry = list.capabilities.find((c) => c.capability === capability);
+      const entry = list.capabilities.find((entry: CapabilityEntry) => entry.capability === capability);
       if (entry) return entry;
     } catch {
       continue;
@@ -104,11 +111,11 @@ program
     }
     const list = await getResourceList(capability.uri, { environment: env() });
     const limit = options.limit ? Number(options.limit) : 100;
-    const items = list.resources.slice(0, limit).map((r) => ({
-      uri: r.uri,
-      lastmod: r.lastmod,
-      hash: r.metadata.hash,
-      length: r.metadata.length
+    const items = list.resources.slice(0, limit).map((resource: Resource) => ({
+      uri: resource.uri,
+      lastmod: resource.lastmod,
+      hash: resource.metadata.hash,
+      length: resource.metadata.length
     }));
     if (options.format === "json") json({ listUrl: capability.uri, total: list.resources.length, items });
     else {
@@ -130,11 +137,11 @@ program
       return;
     }
     const list = await getChangeList(capability.uri, { environment: env() });
-    const items = list.changes.map((c) => ({
-      uri: c.uri,
-      change: c.change,
-      datetime: c.datetime,
-      lastmod: c.lastmod
+    const items = list.changes.map((change: Resource) => ({
+      uri: change.uri,
+      change: change.change,
+      datetime: change.datetime,
+      lastmod: change.lastmod
     }));
     if (options.format === "json") json({ listUrl: capability.uri, from: list.from, until: list.until, items });
     else {
@@ -154,7 +161,7 @@ program
     const local = command.opts<GlobalOptions>();
     const options: GlobalOptions = { ...global, ...local };
     const result = await discoverFromSiteUrl(targetUrl(options, positional), optionsFor(options));
-    const resources = [];
+    const resources: Resource[] = [];
     const listEntry = await findCapability(result, "resourcelist");
     if (listEntry) {
       const list = await getResourceList(listEntry.uri, { environment: env() });
@@ -163,7 +170,7 @@ program
     const changeEntry = await findCapability(result, "changelist");
     if (changeEntry) {
       const changes = await getChangeList(changeEntry.uri, { environment: env() });
-      resources.push(...changes.changes.filter((c) => c.change === "deleted"));
+      resources.push(...changes.changes.filter((change: Resource) => change.change === "deleted"));
     }
     if (resources.length === 0) {
       console.error("error: no resources found to synchronize");
@@ -178,7 +185,7 @@ program
       overwrite: !!options.overwrite,
       concurrency: options.concurrency ? Number(options.concurrency) : undefined,
       stateKey: `resync:cli:${options.destination}`,
-      onProgress: (event) => {
+      onProgress: (event: DownloadEvent) => {
         if (global.verbose && event.phase !== "done") console.error(`  ${event.phase}: ${event.uri}`);
       }
     });

@@ -5,6 +5,7 @@ import {
   getChangeList,
   getResourceList,
   type CapabilityEntry,
+  type DiscoveryCandidate,
   type DiscoveryResult,
   type Resource
 } from "@projektemacher/resync-protocol";
@@ -36,7 +37,7 @@ function rows(container: HTMLElement, values: string[]): void {
 function renderDiscovery(result: DiscoveryResult): void {
   rows(
     candidatesPanel,
-    result.candidates.map((c) => `${c.score}  ${c.method}  ${c.kind}  ${c.url}`)
+    result.candidates.map((candidate: DiscoveryCandidate) => `${candidate.score}  ${candidate.method}  ${candidate.kind}  ${candidate.url}`)
   );
   if (result.errors.length > 0) {
     status.classList.add("error");
@@ -99,7 +100,7 @@ async function inspect(): Promise<void> {
   renderDiscovery(result);
   const buttons: HTMLElement[] = [];
   const entries: CapabilityEntry[] = [];
-  for (const candidate of result.candidates.filter((c) => c.kind === "capability-list").slice(0, 5)) {
+  for (const candidate of result.candidates.filter((candidate: DiscoveryCandidate) => candidate.kind === "capability-list").slice(0, 5)) {
     try {
       const list = await getCapabilityList(candidate.url, { environment });
       entries.push(...list.capabilities);

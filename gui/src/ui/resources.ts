@@ -1,4 +1,4 @@
-import type { Resource } from "@projektemacher/resync-protocol";
+import type { Link, Resource } from "@projektemacher/resync-protocol";
 
 function textTable(headers: string[], rows: string[][]): HTMLTableElement {
   const table = document.createElement("table");
@@ -35,21 +35,21 @@ export function renderResources(
   onDetail: (resource: Resource) => void
 ): Resource[] {
   const needle = filter.trim().toLowerCase();
-  const visible = resources.filter((r) => {
+  const visible = resources.filter((resource: Resource) => {
     if (!needle) return true;
     return (
-      r.uri.toLowerCase().includes(needle) ||
-      (r.lastmod ?? "").toLowerCase().includes(needle) ||
-      (r.metadata.hash ?? "").toLowerCase().includes(needle) ||
-      (r.metadata.type ?? "").toLowerCase().includes(needle)
+      resource.uri.toLowerCase().includes(needle) ||
+      (resource.lastmod ?? "").toLowerCase().includes(needle) ||
+      (resource.metadata.hash ?? "").toLowerCase().includes(needle) ||
+      (resource.metadata.type ?? "").toLowerCase().includes(needle)
     );
   });
-  const rows = visible.map((r) => [
-    selected.has(r.uri) ? "[x]" : "[ ]",
-    r.uri,
-    r.lastmod ?? "",
-    r.metadata.hash ?? "",
-    r.metadata.length !== undefined ? String(r.metadata.length) : ""
+  const rows = visible.map((resource: Resource) => [
+    selected.has(resource.uri) ? "[x]" : "[ ]",
+    resource.uri,
+    resource.lastmod ?? "",
+    resource.metadata.hash ?? "",
+    resource.metadata.length !== undefined ? String(resource.metadata.length) : ""
   ]);
   const table = textTable(["Select", "URI", "Last modified", "Hash", "Length"], rows);
   table.querySelectorAll("tbody tr").forEach((row, index) => {
@@ -65,8 +65,8 @@ export function renderResources(
 }
 
 export function renderChanges(container: HTMLElement, changes: Resource[], filter: string): void {
-  const visible = filter ? changes.filter((c) => c.change === filter) : changes;
-  const rows = visible.map((c) => [c.change ?? "", c.datetime ?? "", c.lastmod ?? "", c.uri]);
+  const visible = filter ? changes.filter((change: Resource) => change.change === filter) : changes;
+  const rows = visible.map((change: Resource) => [change.change ?? "", change.datetime ?? "", change.lastmod ?? "", change.uri]);
   container.replaceChildren(textTable(["Change", "Datetime", "Last modified", "URI"], rows));
 }
 
@@ -79,7 +79,7 @@ export function showDetail(container: HTMLElement, resource: Resource): void {
     `Hash: ${resource.metadata.hash ?? "-"}`,
     `Length: ${resource.metadata.length ?? "-"}`,
     `Type: ${resource.metadata.type ?? "-"}`,
-    ...resource.links.map((link) => `Link: ${link.rel} -> ${link.href}`)
+    ...resource.links.map((link: Link) => `Link: ${link.rel} -> ${link.href}`)
   ];
   container.textContent = lines.join("\n");
 }

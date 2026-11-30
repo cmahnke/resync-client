@@ -14,16 +14,17 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "typecheck": "tsc -p tsconfig.check.json --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "prebuild": "npm run build -w @projektemacher/resync-protocol"
   },
   "dependencies": {
     "@projektemacher/resync-protocol": "0.1.0",
     "commander": "15.1.0"
   },
   "devDependencies": {
-    "@types/node": "24.10.1",
-    "typescript": "5.9.3"
+    "@types/node": "26.6.11",
+    "typescript": "6.0.2"
   },
   "repository": {
     "type": "git",
