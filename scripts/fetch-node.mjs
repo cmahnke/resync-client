@@ -1,4 +1,5 @@
-import { mkdir, copyFile, chmod, rm, writeFile } from "node:fs/promises";
+import { mkdir, copyFile, chmod, rm, writeFile, access } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -38,6 +39,10 @@ const tar = spawnSync("tar", ["-xzf", tarball, "-C", extracted, "--strip-compone
 if (tar.status !== 0) process.exit(tar.status ?? 1);
 
 await mkdir(join(process.cwd(), "gui", "src-tauri", "binaries"), { recursive: true });
+if (existsSync(output)) {
+  console.log(`Bundled Node ${version} already present at ${output}`);
+  process.exit(0);
+}
 await copyFile(join(extracted, "bin", "node"), output);
 await chmod(output, 0o755);
 await rm(work, { recursive: true, force: true });

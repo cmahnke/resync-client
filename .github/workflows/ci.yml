@@ -69,9 +69,9 @@ jobs:
           toolchain: stable
       - name: Install dependencies
         run: npm ci
-      - name: Tauri build
-        run: npm run tauri:build
       - name: Bundle Node runtime for sidecar
         run: npm run bundle:node
+      - name: Tauri build
+        run: npm run tauri:build
       - name: Check Tauri shell
         run: cargo check --manifest-path gui/src-tauri/Cargo.toml
