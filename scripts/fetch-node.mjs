@@ -1,4 +1,4 @@
-import { mkdir, copyFile, chmod, rm, writeFile, access } from "node:fs/promises";
+import { mkdir, copyFile, chmod, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
