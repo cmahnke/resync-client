@@ -6,6 +6,7 @@ import type {
   FetchLike,
   Resource,
   ResourceList,
+  ResourceSet,
   SitemapDocument,
   SourceDescription
 } from "./types.js";
@@ -113,6 +114,30 @@ async function collectParts(
   const locs = parseSitemapIndexLocsFromObject(doc.raw as XmlObject, finalUrl);
   const parts = locs.slice(0, maxParts);
   return { parts, firstDoc: doc, truncated: locs.length > parts.length };
+}
+
+function labelFor(uri: string): string {
+  try {
+    const url = new URL(uri);
+    const segments = url.pathname.split("/").filter(Boolean);
+    return segments[segments.length - 1] ?? url.hostname;
+  } catch {
+    return uri;
+  }
+}
+
+export function buildResourceSets(
+  capabilityLists: Array<{ uri: string; capabilities: CapabilityEntry[]; describedBy?: string; up?: string }>,
+  source: ResourceSet["source"] = "capability-list"
+): ResourceSet[] {
+  return capabilityLists.map((entry) => ({
+    uri: entry.uri,
+    label: labelFor(entry.uri),
+    capabilities: entry.capabilities,
+    ...(entry.describedBy !== undefined ? { describedBy: entry.describedBy } : {}),
+    ...(entry.up !== undefined ? { up: entry.up } : {}),
+    source
+  }));
 }
 
 export async function getResourceList(url: string, options: DocumentOptions = {}): Promise<ResourceList> {

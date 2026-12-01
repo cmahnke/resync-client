@@ -1,32 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { extractResourcesyncLinks, parseSpecToc, rewriteSpecHtml } from "../src/spec-html.js";
+import { extractResourcesyncLinks } from "../src/spec-html.js";
 import { fixture } from "./helpers.js";
 
-const TOC = "https://www.openarchives.org/rs/toc";
-
-describe("specification viewer HTML", () => {
-  it("extracts resourcesync discovery links", () => {
+describe("extractResourcesyncLinks", () => {
+  it("collects link elements with rel=resourcesync", () => {
     const links = extractResourcesyncLinks(fixture("discovery.html"), "https://example.com/site/");
-    expect(links).toEqual(["https://example.com/dataset2/capabilitylist.xml"]);
+    expect(links).toContain("https://example.com/dataset2/capabilitylist.xml");
   });
 
-  it("parses a table of contents", () => {
-    const toc = parseSpecToc(fixture("spec-toc.html"), TOC);
-    expect(toc.map((e) => e.url)).toContain("https://www.openarchives.org/rs/1.1/resourcesync");
-    expect(toc.some((e) => e.section === "Additional Specifications")).toBe(true);
+  it("resolves relative URLs and ignores unrelated links", () => {
+    const html = `<html><head>
+      <link rel="resourcesync" href="/set/capabilitylist.xml"/>
+      <link rel="alternate" href="/alternate"/>
+      <link href="/not-this-one"/>
+    </head></html>`;
+    const links = extractResourcesyncLinks(html, "https://example.com/base/");
+    expect(links).toEqual(["https://example.com/set/capabilitylist.xml"]);
   });
 
-  it("rewrites links for in-app navigation and assets", () => {
-    const result = rewriteSpecHtml(fixture("spec-toc.html"), TOC);
-    expect(result.html).toContain('href="spec:https://www.openarchives.org/rs/notification"');
-    expect(result.html).toContain('src="https://www.openarchives.org/rs/img/logo.png"');
-    expect(result.html).toContain("resync-spec-navigate");
-    expect(result.links.length).toBeGreaterThan(0);
+  it("honors data-resourcesync attributes", () => {
+    const html = `<a data-resourcesync="/x/capabilitylist.xml">x</a>`;
+    expect(extractResourcesyncLinks(html, "https://example.com/")).toEqual(["https://example.com/x/capabilitylist.xml"]);
   });
 
-  it("keeps fragment and data URLs untouched", () => {
-    const result = rewriteSpecHtml('<a href="#intro">intro</a><img src="data:image/png;base64,AA"/>', TOC);
-    expect(result.html).toContain('href="#intro"');
-    expect(result.html).toContain("data:image/png");
+  it("returns an empty list when no hints exist", () => {
+    expect(extractResourcesyncLinks("<html><head></head></html>", "https://example.com/")).toEqual([]);
   });
 });

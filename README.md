@@ -1,7 +1,5 @@
 # ResourceSync Client
 
-A TypeScript implementation of the [ResourceSync Framework Specification](https://www.openarchives.org/rs/toc) (ANSI/NISO Z39.99-2017), split into a reusable protocol library, a Tauri desktop GUI with CLI mode, and a GitHub Pages inspector.
-
 ## Packages
 
 | Package                                                | Description                                                                                                                                  | Published |

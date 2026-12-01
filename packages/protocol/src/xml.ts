@@ -164,11 +164,14 @@ export function parseResourcesFromObject(root: XmlObject, sourceUrl?: string): R
     const lastmod = textValue(childByLocalName(entry, "lastmod")[0]);
     const md = childByLocalName(entry, "md")[0];
     const meta = parseMetadata(md);
+    const resourceLinks = parseLinks(entry, sourceUrl);
     const resource: Resource = {
       uri: sourceUrl ? safeResolveUrl(loc, sourceUrl) : loc,
       metadata: meta,
-      links: parseLinks(entry, sourceUrl)
+      links: resourceLinks
     };
+    const collections = resourceLinks.filter((link) => link.rel === "collection").map((link) => link.href);
+    if (collections.length > 0) resource.collections = [...new Set(collections)];
     if (lastmod !== undefined) resource.lastmod = lastmod;
     if (meta.change !== undefined) resource.change = meta.change;
     if (meta.datetime !== undefined) resource.datetime = meta.datetime;

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:rs="http://www.openarchives.org/rs/terms/">
+  <rs:md capability="resourcelist"/>
+  <url>
+    <loc>http://example.com/a</loc>
+    <rs:ln rel="collection" href="http://example.com/collection-set-a"/>
+  </url>
+  <url>
+    <loc>http://example.com/b</loc>
+    <rs:ln rel="collection" href="http://example.com/collection-set-a"/>
+    <rs:ln rel="collection" href="http://example.com/collection-set-b"/>
+  </url>
+  <url>
+    <loc>http://example.com/c</loc>
+  </url>
+</urlset>

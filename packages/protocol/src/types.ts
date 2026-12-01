@@ -52,6 +52,7 @@ export interface Resource {
   lastmod?: string;
   change?: ChangeType;
   datetime?: string;
+  collections?: string[];
   metadata: DocumentMetadata;
   links: Link[];
 }
@@ -105,6 +106,27 @@ export interface SourceDescription {
   describedBy?: string;
   up?: string;
   raw: unknown;
+}
+
+export interface ResourceSet {
+  uri: string;
+  label: string;
+  capabilities: CapabilityEntry[];
+  describedBy?: string;
+  up?: string;
+  source: "capability-list" | "source-description" | "direct";
+}
+
+export function groupResourcesByCollection(resources: Resource[]): Map<string, Resource[]> {
+  const groups = new Map<string, Resource[]>();
+  for (const resource of resources) {
+    for (const collection of resource.collections ?? []) {
+      const items = groups.get(collection) ?? [];
+      items.push(resource);
+      groups.set(collection, items);
+    }
+  }
+  return groups;
 }
 
 export type DiscoveryMethod =

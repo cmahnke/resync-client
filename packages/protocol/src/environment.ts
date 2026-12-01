@@ -3,8 +3,6 @@ import type { FetchLike, FetchResponseLike, FileWriter, ResyncEnvironment, Stora
 export const DEFAULT_TIMEOUT_MS = 30_000;
 export const DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
 export const DEFAULT_CONCURRENCY = 4;
-export const SPEC_ORIGIN = "https://www.openarchives.org";
-export const SPEC_TOC_URL = `${SPEC_ORIGIN}/rs/toc`;
 export const RS_NAMESPACE = "http://www.openarchives.org/rs/terms/";
 export const SITEMAP_NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9";
 

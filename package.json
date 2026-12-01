@@ -12,7 +12,7 @@
     "install:deps": "npm install",
     "typecheck": "npm run typecheck -w @projektemacher/resync-protocol -w @projektemacher/resync-cli -w resync-gui",
     "build": "npm run build -w @projektemacher/resync-protocol -w @projektemacher/resync-cli -w resync-gui",
-    "test": "npm run test -w @projektemacher/resync-protocol && npm run test -w @projektemacher/resync-cli",
+    "test": "npm run test -w @projektemacher/resync-protocol && npm run test -w @projektemacher/resync-cli && npm run test -w resync-gui",
     "tauri:dev": "npm run tauri:dev -w resync-gui",
     "tauri:build": "npm run bundle:node && npm run build:packages && npm run tauri:build -w resync-gui",
     "tauri:info": "npm run tauri:info -w resync-gui",

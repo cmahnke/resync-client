@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:rs="http://www.openarchives.org/rs/terms/">
+  <rs:md capability="description"/>
+  <url>
+    <loc>http://example.com/set-a/capabilitylist.xml</loc>
+    <rs:md capability="capabilitylist"/>
+    <rs:ln rel="describedby" href="http://example.com/set-a/collection.xml"/>
+  </url>
+  <url>
+    <loc>http://example.com/set-b/capabilitylist.xml</loc>
+    <rs:md capability="capabilitylist"/>
+  </url>
+</urlset>

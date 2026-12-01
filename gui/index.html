@@ -35,13 +35,13 @@
           </h3>
           <div id="capabilities" class="list section-body" hidden></div>
         </section>
-        <section id="spec-toc-section" data-collapsible-section hidden>
+        <section data-collapsible-section>
           <h3>
-            <button type="button" class="section-toggle" aria-expanded="false" aria-controls="spec-toc">
-              <span>Specification contents</span>
+            <button type="button" class="section-toggle" aria-expanded="false" aria-controls="collections">
+              <span>Collections</span>
             </button>
           </h3>
-          <div id="spec-toc" class="list section-body" hidden></div>
+          <div id="collections" class="list section-body" hidden></div>
         </section>
       </aside>
 
@@ -50,7 +50,6 @@
           <button data-tab="resources" class="active">Resources</button>
           <button data-tab="changes">Changes</button>
           <button data-tab="downloads">Downloads</button>
-          <button data-tab="specification">Specification</button>
         </nav>
 
         <section id="tab-resources" class="tab-panel active">
@@ -82,10 +81,6 @@
             <label><input id="overwrite" type="checkbox" /> Overwrite</label>
           </div>
           <div id="download-log" class="log"></div>
-        </section>
-
-        <section id="tab-specification" class="tab-panel">
-          <iframe id="spec-frame" title="ResourceSync specification"></iframe>
         </section>
       </main>
     </div>
