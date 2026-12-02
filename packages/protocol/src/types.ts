@@ -156,6 +156,7 @@ export interface DiscoveryResult {
   candidates: DiscoveryCandidate[];
   sourceDescriptions: DiscoveryCandidate[];
   capabilityLists: DiscoveryCandidate[];
+  sets: ResourceSet[];
   probesAttempted: string[];
   errors: string[];
 }
@@ -261,6 +262,14 @@ export interface SyncState {
   }>;
 }
 
+export interface ProbeEvent {
+  url: string;
+  method: DiscoveryMethod;
+  status: "success" | "not-found" | "error";
+  kind?: DiscoveryCandidate["kind"];
+  capability?: Capability;
+}
+
 export interface DiscoveryOptions {
   environment?: ResyncEnvironment;
   methods?: DiscoveryMethod[];
@@ -272,4 +281,5 @@ export interface DiscoveryOptions {
   maxRedirects?: number;
   maxBytes?: number;
   signal?: AbortSignal;
+  onProbe?: (event: ProbeEvent) => void;
 }

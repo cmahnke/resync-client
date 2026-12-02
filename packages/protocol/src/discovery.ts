@@ -1,10 +1,19 @@
-import type { Capability, DiscoveryCandidate, DiscoveryMethod, DiscoveryOptions, DiscoveryResult, SitemapDocument } from "./types.js";
+import type {
+  Capability,
+  CapabilityEntry,
+  DiscoveryCandidate,
+  DiscoveryMethod,
+  DiscoveryOptions,
+  DiscoveryResult,
+  ResourceSet,
+  SitemapDocument
+} from "./types.js";
 import { fetchText, isHttpUrl, normalizeUrl, safeParseUrl } from "./http.js";
 import { resolveEnvironment, DEFAULT_MAX_BYTES, DEFAULT_TIMEOUT_MS } from "./environment.js";
-import { findUpLink, parseSitemapDocument } from "./xml.js";
+import { findDescribedByLink, findUpLink, parseSitemapDocument } from "./xml.js";
 import { linkHeaderToLinks, safeResolveUrl } from "./link-header.js";
 import { extractResourcesyncLinks } from "./spec-html.js";
-import { getCapabilityList, getSourceDescription, parseDocumentEntries } from "./documents.js";
+import { buildResourceSets, getCapabilityList, getSourceDescription, parseDocumentEntries } from "./documents.js";
 
 export const DEFAULT_HEURISTIC_PATHS = [
   "/.well-known/resourcesync",
@@ -105,6 +114,7 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
 
   const probe = async (url: string, method: DiscoveryMethod, provenance: string[]): Promise<SitemapDocument | undefined> => {
     probesAttempted.push(url);
+    options.onProbe?.({ url, method, status: "success" });
     try {
       const fetched = await fetchText(url, {
         fetchImpl: env.fetch,
@@ -114,6 +124,7 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
       });
       const doc = parseSitemapDocument(fetched.text, fetched.url);
       raw.push({ url: fetched.url, method, provenance });
+      options.onProbe?.({ url: fetched.url, method, status: "success", kind: kindFor(doc.capability, doc), capability: doc.capability });
       if (doc.capability === "description") {
         for (const entry of parseDocumentEntries(doc, fetched.url)) {
           if (entry.metadata.capability === "capabilitylist") {
@@ -128,17 +139,29 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
       return doc;
     } catch (err) {
       errors.push(`${url}: ${err instanceof Error ? err.message : String(err)}`);
+      options.onProbe?.({ url, method, status: "error" });
       return undefined;
     }
+  };
+
+  const hasSourceAndCapabilityList = (): boolean => {
+    const deduped = dedupeCandidates([...raw]);
+    const hasSource = deduped.some((candidate) => candidate.method === "well-known" || candidate.method === "source-description");
+    const hasCapability = deduped.some((candidate) => candidate.url.includes("capabilitylist"));
+    return hasSource && hasCapability;
   };
 
   if (methods.includes("well-known")) {
     const url = `${origin ?? base.replace(/\/+$/, "")}/.well-known/resourcesync`;
     await probe(url, "well-known", ["well-known URI"]);
+    if (hasSourceAndCapabilityList() && !methods.includes("http-link-header") && !methods.includes("html-link")) {
+      return finalize();
+    }
   }
 
   if (methods.includes("http-link-header") || methods.includes("html-link")) {
     probesAttempted.push(base);
+    options.onProbe?.({ url: base, method: methods.includes("html-link") ? "html-link" : "http-link-header", status: "success" });
     try {
       const fetched = await fetchText(base, {
         fetchImpl: env.fetch,
@@ -157,6 +180,7 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
           method: "http-link-header",
           provenance: ["HTTP Link header"]
         });
+        options.onProbe?.({ url: normalizeUrl(href, fetched.url), method: "http-link-header", status: "success", kind: "capability-list" });
       }
       if (methods.includes("html-link")) {
         const htmlLinks = extractResourcesyncLinks(fetched.text, fetched.url);
@@ -166,6 +190,7 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
             method: "html-link",
             provenance: ["HTML <link>"]
           });
+          options.onProbe?.({ url: normalizeUrl(href, fetched.url), method: "html-link", status: "success", kind: "capability-list" });
         }
       }
     } catch (err) {
@@ -176,6 +201,7 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
   if (methods.includes("robots-txt") || methods.includes("robots-sitemap")) {
     const robotsUrl = `${origin ?? base.replace(/\/+$/, "")}/robots.txt`;
     probesAttempted.push(robotsUrl);
+    options.onProbe?.({ url: robotsUrl, method: "robots-txt", status: "success" });
     try {
       const fetched = await fetchText(robotsUrl, {
         fetchImpl: env.fetch,
@@ -190,6 +216,7 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
           method: "robots-sitemap",
           provenance: ["robots.txt Sitemap directive"]
         });
+        options.onProbe?.({ url: sitemap, method: "robots-sitemap", status: "success" });
         if (methods.includes("robots-txt")) {
           try {
             const doc = await probe(sitemap, "robots-sitemap", ["robots.txt Sitemap directive"]);
@@ -200,6 +227,7 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
                 method: "robots-txt",
                 provenance: ["robots.txt", "up link"]
               });
+            if (up) options.onProbe?.({ url: normalizeUrl(up, sitemap), method: "robots-txt", status: "success", kind: "capability-list" });
           } catch {
             errors.push(`${sitemap}: failed to follow up link`);
           }
@@ -208,6 +236,7 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
     } catch (err) {
       errors.push(`${robotsUrl}: ${err instanceof Error ? err.message : String(err)}`);
     }
+    if (hasSourceAndCapabilityList()) return finalize();
   }
 
   if (methods.includes("heuristic") && options.includeHeuristics !== false) {
@@ -226,62 +255,109 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
     }
   }
 
-  const unique = dedupeCandidates(raw);
-  const classified: DiscoveryCandidate[] = [];
-  for (const candidate of unique) {
-    if (!isHttpUrl(candidate.url)) continue;
-    try {
-      const { doc, finalUrl } = await (async () => {
-        const fetched = await fetchText(candidate.url, {
-          fetchImpl: env.fetch,
-          timeoutMs,
-          maxBytes,
-          signal: options.signal
-        });
-        return { doc: parseSitemapDocument(fetched.text, fetched.url), finalUrl: fetched.url };
-      })();
-      const capability = doc.capability;
-      classified.push({
-        url: finalUrl,
-        kind: kindFor(capability, doc),
-        ...(capability !== undefined ? { capability } : {}),
-        method: candidate.method,
-        score: METHOD_SCORES[candidate.method],
-        provenance: candidate.provenance
-      });
-      const up = findUpLink(doc);
-      if (up) {
-        const upUrl = normalizeUrl(up, finalUrl);
-        if (!unique.some((u) => normalizeUrl(u.url) === upUrl)) {
-          classified.push({
-            url: upUrl,
-            kind: "capability-list",
-            method: "up-chain",
-            score: METHOD_SCORES["up-chain"],
-            provenance: [...candidate.provenance, "up link"]
-          });
-        }
+  async function finalize(): Promise<DiscoveryResult> {
+    const unique = dedupeCandidates(raw);
+    const classified: DiscoveryCandidate[] = [];
+    for (const candidate of unique) {
+      if (!isHttpUrl(candidate.url)) {
+        options.onProbe?.({ url: candidate.url, method: candidate.method, status: "error" });
+        continue;
       }
-    } catch (err) {
-      errors.push(`${candidate.url}: ${err instanceof Error ? err.message : String(err)}`);
+      options.onProbe?.({ url: candidate.url, method: candidate.method, status: "success" });
+      try {
+        const { doc, finalUrl } = await (async () => {
+          const fetched = await fetchText(candidate.url, {
+            fetchImpl: env.fetch,
+            timeoutMs,
+            maxBytes,
+            signal: options.signal
+          });
+          return { doc: parseSitemapDocument(fetched.text, fetched.url), finalUrl: fetched.url };
+        })();
+        const capability = doc.capability;
+        classified.push({
+          url: finalUrl,
+          kind: kindFor(capability, doc),
+          ...(capability !== undefined ? { capability } : {}),
+          method: candidate.method,
+          score: METHOD_SCORES[candidate.method],
+          provenance: candidate.provenance
+        });
+        const up = findUpLink(doc);
+        if (up) {
+          const upUrl = normalizeUrl(up, finalUrl);
+          if (!unique.some((u) => normalizeUrl(u.url) === upUrl)) {
+            classified.push({
+              url: upUrl,
+              kind: "capability-list",
+              method: "up-chain",
+              score: METHOD_SCORES["up-chain"],
+              provenance: [...candidate.provenance, "up link"]
+            });
+          }
+        }
+      } catch (err) {
+        errors.push(`${candidate.url}: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
+
+    const uniqueClassified = new Map<string, DiscoveryCandidate>();
+    for (const candidate of classified) {
+      const existing = uniqueClassified.get(candidate.url);
+      if (!existing || candidate.score > existing.score) uniqueClassified.set(candidate.url, candidate);
+    }
+    const sorted = [...uniqueClassified.values()].sort((a, b) => b.score - a.score || a.url.localeCompare(b.url));
+    const capabilityLists = sorted.filter((c) => c.kind === "capability-list");
+    const sets = await buildResourceSetsForCandidates(capabilityLists, env, { timeoutMs, maxBytes, signal: options.signal });
+    return {
+      inputUrl: base,
+      ...(origin !== undefined ? { origin } : {}),
+      candidates: sorted,
+      sourceDescriptions: sorted.filter((c) => c.kind === "source-description"),
+      capabilityLists,
+      sets,
+      probesAttempted,
+      errors
+    };
   }
 
-  const uniqueClassified = new Map<string, DiscoveryCandidate>();
-  for (const candidate of classified) {
-    const existing = uniqueClassified.get(candidate.url);
-    if (!existing || candidate.score > existing.score) uniqueClassified.set(candidate.url, candidate);
+  return finalize();
+}
+
+async function buildResourceSetsForCandidates(
+  capabilityLists: DiscoveryCandidate[],
+  env: { fetch: import("./types.js").FetchLike },
+  opts: { timeoutMs: number; maxBytes: number; signal?: AbortSignal }
+): Promise<ResourceSet[]> {
+  const inputs: Array<{ uri: string; capabilities: CapabilityEntry[]; describedBy?: string; up?: string }> = [];
+  for (const candidate of capabilityLists) {
+    try {
+      const fetched = await fetchText(candidate.url, {
+        fetchImpl: env.fetch,
+        timeoutMs: opts.timeoutMs,
+        maxBytes: opts.maxBytes,
+        ...(opts.signal ? { signal: opts.signal } : {})
+      });
+      const doc = parseSitemapDocument(fetched.text, fetched.url);
+      const entries: CapabilityEntry[] = parseDocumentEntries(doc, fetched.url).map((entry) => ({
+        capability: entry.metadata.capability ?? "unknown",
+        uri: entry.uri,
+        metadata: entry.metadata,
+        links: []
+      }));
+      const describedBy = findDescribedByLink(doc);
+      const up = findUpLink(doc);
+      inputs.push({
+        uri: fetched.url,
+        capabilities: entries,
+        ...(describedBy !== undefined ? { describedBy } : {}),
+        ...(up !== undefined ? { up } : {})
+      });
+    } catch {
+      inputs.push({ uri: candidate.url, capabilities: [] });
+    }
   }
-  const sorted = [...uniqueClassified.values()].sort((a, b) => b.score - a.score || a.url.localeCompare(b.url));
-  return {
-    inputUrl: base,
-    ...(origin !== undefined ? { origin } : {}),
-    candidates: sorted,
-    sourceDescriptions: sorted.filter((c) => c.kind === "source-description"),
-    capabilityLists: sorted.filter((c) => c.kind === "capability-list"),
-    probesAttempted,
-    errors
-  };
+  return buildResourceSets(inputs, "capability-list");
 }
 
 export async function discoverFromSiteUrl(inputUrl: string, options: DiscoveryOptions = {}): Promise<DiscoveryResult> {

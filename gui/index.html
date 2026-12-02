@@ -43,25 +43,68 @@
           </h3>
           <div id="collections" class="list section-body" hidden></div>
         </section>
+        <section data-collapsible-section>
+          <h3>
+            <button type="button" class="section-toggle" aria-expanded="false" aria-controls="describedby-panel">
+              <span>Description</span>
+            </button>
+          </h3>
+          <div id="describedby-panel" class="section-body" hidden>
+            <div id="describedby-title" class="candidate-method"></div>
+            <pre id="describedby-body" class="describedby-view"></pre>
+            <button id="describedby-close" type="button">Close</button>
+          </div>
+        </section>
       </aside>
 
       <main>
-        <nav class="tabs">
-          <button data-tab="resources" class="active">Resources</button>
-          <button data-tab="changes">Changes</button>
-          <button data-tab="downloads">Downloads</button>
-        </nav>
+        <div class="tabs" role="tablist" aria-label="Resource views">
+          <button
+            type="button"
+            role="tab"
+            id="tab-resources-button"
+            data-tab="resources"
+            aria-selected="true"
+            aria-controls="tab-resources"
+            tabindex="0"
+          >
+            Resources
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-changes-button"
+            data-tab="changes"
+            aria-selected="false"
+            aria-controls="tab-changes"
+            tabindex="-1"
+          >
+            Changes
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-downloads-button"
+            data-tab="downloads"
+            aria-selected="false"
+            aria-controls="tab-downloads"
+            tabindex="-1"
+          >
+            Downloads
+          </button>
+        </div>
 
-        <section id="tab-resources" class="tab-panel active">
+        <section id="tab-resources" class="tab-panel active" role="tabpanel" aria-labelledby="tab-resources-button" tabindex="0">
           <div class="toolbar">
             <input id="resource-filter" type="search" placeholder="Filter by URI, hash or type" />
             <button id="download-selected">Download selected</button>
+            <button id="show-description" type="button">Description…</button>
           </div>
           <div id="resources-table" class="table-wrap"></div>
           <div id="resource-detail" class="detail"></div>
         </section>
 
-        <section id="tab-changes" class="tab-panel">
+        <section id="tab-changes" class="tab-panel" role="tabpanel" aria-labelledby="tab-changes-button" tabindex="0" hidden>
           <div class="toolbar">
             <select id="change-filter">
               <option value="">All changes</option>
@@ -74,7 +117,7 @@
           <div id="changes-table" class="table-wrap"></div>
         </section>
 
-        <section id="tab-downloads" class="tab-panel">
+        <section id="tab-downloads" class="tab-panel" role="tabpanel" aria-labelledby="tab-downloads-button" tabindex="0" hidden>
           <div class="toolbar">
             <input id="destination" type="text" placeholder="Destination directory" />
             <button id="choose-destination">Choose folder</button>
@@ -86,5 +129,16 @@
     </div>
 
     <script type="module" src="/src/main.ts"></script>
+
+    <div id="busy-overlay" class="overlay" hidden>
+      <div class="overlay-card" role="status" aria-live="polite" aria-atomic="true">
+        <span class="spinner" aria-hidden="true"></span>
+        <div class="overlay-body">
+          <span id="busy-label">Working…</span>
+          <div id="busy-log" class="busy-log"></div>
+        </div>
+        <button id="busy-cancel" type="button">Cancel</button>
+      </div>
+    </div>
   </body>
 </html>

@@ -32,7 +32,8 @@ export function renderCollections(
   container: HTMLElement,
   view: CollectionView | undefined,
   onOpenSet: (set: ResourceSet) => void,
-  onFilterCollection: (href: string) => void
+  onFilterCollection: (href: string) => void,
+  onOpenDescribedBy?: (url: string) => void
 ): void {
   container.replaceChildren();
   if (!view) return;
@@ -58,6 +59,17 @@ export function renderCollections(
     button.append(label, detail);
     button.addEventListener("click", () => onOpenSet(set));
     container.append(button);
+    if (set.describedBy) {
+      const row = document.createElement("div");
+      const describedButton = document.createElement("button");
+      describedButton.type = "button";
+      describedButton.className = "describedby-button";
+      describedButton.textContent = "View description";
+      describedButton.title = set.describedBy;
+      describedButton.addEventListener("click", () => onOpenDescribedBy?.(set.describedBy!));
+      row.append(describedButton);
+      container.append(row);
+    }
   }
 
   if (view.groups.length > 0) {

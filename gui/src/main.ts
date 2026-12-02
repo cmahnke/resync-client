@@ -1,6 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import {
-  buildResourceSets,
   discoverFromSiteUrl,
   getCapabilityList,
   getChangeList,
@@ -19,6 +18,7 @@ import { buildCollectionView, renderCollections, type CollectionView } from "./u
 import { renderCandidates } from "./ui/discovery.js";
 import { startDownload } from "./ui/downloads.js";
 import { renderChanges, renderResources, showDetail } from "./ui/resources.js";
+import { hideDescribedBy, showDescribedBy } from "./ui/describedby.js";
 
 declare global {
   interface Window {
@@ -46,9 +46,54 @@ const changeFilter = el<HTMLSelectElement>("change-filter");
 const destinationInput = el<HTMLInputElement>("destination");
 const overwriteInput = el<HTMLInputElement>("overwrite");
 const downloadLog = el("download-log");
+const busyOverlay = el("busy-overlay");
+const busyLabel = el("busy-label");
+const busyLog = el("busy-log");
+const busyCancel = el<HTMLButtonElement>("busy-cancel");
 
-let discoveryResult: DiscoveryResult | undefined;
+function appendProbe(event: { url: string; method: string; status: string; kind?: string }): void {
+  const line = document.createElement("div");
+  line.className = event.status === "error" ? "probe-err" : "probe-ok";
+  line.textContent = `${event.status === "error" ? "✗" : "✓"} ${event.method} ${event.kind ? `[${event.kind}] ` : ""}${event.url}`;
+  busyLog.append(line);
+  busyLog.scrollTop = busyLog.scrollHeight;
+}
+const describedByPanel = el("describedby-panel");
+const describedByTitle = el("describedby-title");
+const describedByBody = el("describedby-body");
+const describedByClose = el<HTMLButtonElement>("describedby-close");
+const describedByUi = { panel: describedByPanel, title: describedByTitle, body: describedByBody, close: describedByClose };
+
+describedByClose.addEventListener("click", () => hideDescribedBy(describedByUi));
+
+async function openDescribedBy(url: string): Promise<void> {
+  const section = getSectionForControl("describedby-panel");
+  if (section) setSectionExpanded(section, true);
+  await showDescribedBy(url, describedByUi, environment);
+}
+
+let activeController: AbortController | undefined;
+
+function setBusy(label: string | null, controller?: AbortController): void {
+  activeController = controller;
+  busyCancel.disabled = !controller;
+  if (!inTauri || !label) {
+    busyOverlay.hidden = true;
+    return;
+  }
+  busyLabel.textContent = label;
+  busyOverlay.hidden = false;
+  busyCancel.focus();
+  busyLog.scrollTop = busyLog.scrollHeight;
+}
+
+busyCancel.addEventListener("click", () => {
+  activeController?.abort();
+  setBusy(null);
+});
+
 let capabilityList: CapabilityList | undefined;
+let lastDiscoveryResult: DiscoveryResult | undefined;
 let resourceSets: ResourceSet[] = [];
 let collectionView: CollectionView | undefined;
 let resources: Resource[] = [];
@@ -106,14 +151,15 @@ function refreshCollections(filterCollection?: string): void {
     collectionView,
     (set) => {
       openCapabilitiesSection();
-      const candidate = discoveryResult?.candidates.find((c) => c.url === set.uri);
+      const candidate = lastDiscoveryResult?.candidates.find((c) => c.url === set.uri);
       if (candidate) void openCandidate(candidate);
     },
     (href) => {
       resourceFilter.value = filterCollection ?? collectionLabel(href);
       refreshResources();
       activateTab("resources");
-    }
+    },
+    (url) => void openDescribedBy(url)
   );
   if (collectionView.sets.length > 1 || collectionView.groups.length > 0) openCollectionsSection();
 }
@@ -135,15 +181,47 @@ function initCollapsibleSections(): void {
   }
 }
 
-function activateTab(name: string): void {
-  document.querySelectorAll<HTMLElement>(".tab-panel").forEach((panel) => panel.classList.toggle("active", panel.id === `tab-${name}`));
-  document
-    .querySelectorAll<HTMLButtonElement>(".tabs button")
-    .forEach((button) => button.classList.toggle("active", button.dataset["tab"] === name));
+function activateTab(name: string, focus = false): void {
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>(".tabs button[role='tab']")];
+  const panels = document.querySelectorAll<HTMLElement>(".tab-panel");
+  let selectedButton: HTMLButtonElement | undefined;
+
+  for (const panel of panels) {
+    const active = panel.id === `tab-${name}`;
+    panel.classList.toggle("active", active);
+    panel.hidden = !active;
+  }
+
+  for (const button of tabs) {
+    const active = button.dataset["tab"] === name;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
+    button.tabIndex = active ? 0 : -1;
+    if (active) selectedButton = button;
+  }
+
+  if (focus) selectedButton?.focus();
 }
 
-document.querySelectorAll<HTMLButtonElement>(".tabs button").forEach((button) => {
+document.querySelectorAll<HTMLButtonElement>(".tabs button[role='tab']").forEach((button) => {
   button.addEventListener("click", () => activateTab(button.dataset["tab"] ?? "resources"));
+  button.addEventListener("keydown", (event) => {
+    const tabs = [...document.querySelectorAll<HTMLButtonElement>(".tabs button[role='tab']")];
+    const index = tabs.indexOf(button);
+    if (index < 0) return;
+
+    let nextIndex: number | undefined;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+    if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = tabs.length - 1;
+
+    if (nextIndex !== undefined) {
+      event.preventDefault();
+      const next = tabs[nextIndex];
+      if (next) activateTab(next.dataset["tab"] ?? "resources", true);
+    }
+  });
 });
 
 function refreshResources(): void {
@@ -156,7 +234,7 @@ function refreshResources(): void {
       if (checked) selectedResources.add(uri);
       else selectedResources.delete(uri);
     },
-    (resource) => showDetail(detailContainer, resource)
+    (resource) => showDetail(detailContainer, resource, (url) => void openDescribedBy(url))
   );
 }
 
@@ -176,36 +254,50 @@ async function runDiscovery(url?: string): Promise<void> {
   if (!target) return;
   urlInput.value = target;
   candidateStatus.textContent = "Discovering…";
+  const controller = new AbortController();
+  activeController?.abort();
+  setBusy("Discovering…", controller);
+  busyLog.replaceChildren();
+  let discoveryResult: DiscoveryResult | undefined;
   try {
-    discoveryResult = await discoverFromSiteUrl(target, { environment, includeHeuristics: true });
+    discoveryResult = await discoverFromSiteUrl(target, {
+      environment,
+      includeHeuristics: true,
+      signal: controller.signal,
+      onProbe: (event) => appendProbe(event)
+    });
   } catch (err) {
-    candidateStatus.replaceChildren();
-    showError(candidateStatus, err, "Discovery failed");
+    if (!controller.signal.aborted) {
+      candidateStatus.replaceChildren();
+      showError(candidateStatus, err, "Discovery failed");
+    }
     return;
+  } finally {
+    if (activeController === controller) setBusy(null);
   }
+  if (discoveryResult) lastDiscoveryResult = discoveryResult;
   capabilityList = undefined;
   resourceSets = [];
   collectionView = undefined;
   resources = [];
   changes = [];
   selectedResources.clear();
-  renderCandidates(candidateContainer, candidateStatus, discoveryResult, undefined, (candidate) => void openCandidate(candidate));
+  renderCandidates(candidateContainer, candidateStatus, lastDiscoveryResult, undefined, (candidate) => void openCandidate(candidate));
   renderCapabilities(capabilityContainer, undefined, () => undefined);
   renderCollections(
     collectionsContainer,
     undefined,
+    (set) => {
+      openCapabilitiesSection();
+      const candidate = lastDiscoveryResult?.candidates.find((c) => c.url === set.uri);
+      if (candidate) void openCandidate(candidate);
+    },
     () => undefined,
-    () => undefined
+    (url) => void openDescribedBy(url)
   );
   refreshResources();
   renderChanges(changeContainer, [], "");
-  resourceSets = buildResourceSets(
-    discoveryResult.capabilityLists.map((entry) => ({
-      uri: entry.url,
-      capabilities: []
-    })),
-    "capability-list"
-  );
+  resourceSets = discoveryResult.sets?.length ? discoveryResult.sets : [];
   refreshCollections();
   const autoOpen = discoveryResult.candidates.find(
     (candidate) => candidate.kind === "capability-list" || candidate.kind === "resource-list" || candidate.kind === "change-list"
@@ -214,12 +306,15 @@ async function runDiscovery(url?: string): Promise<void> {
 }
 
 async function openCandidate(candidate: DiscoveryCandidate): Promise<void> {
-  renderCandidates(candidateContainer, candidateStatus, discoveryResult, candidate.url, (next) => void openCandidate(next));
+  renderCandidates(candidateContainer, candidateStatus, lastDiscoveryResult, candidate.url, (next) => void openCandidate(next));
+  const controller = new AbortController();
+  activeController?.abort();
+  setBusy(`Loading ${candidate.kind}…`, controller);
   try {
     if (candidate.kind === "capability-list") {
-      capabilityList = await getCapabilityList(candidate.url, { environment });
+      capabilityList = await getCapabilityList(candidate.url, { environment, signal: controller.signal });
     } else if (candidate.kind === "source-description") {
-      const description = await getSourceDescription(candidate.url, { environment });
+      const description = await getSourceDescription(candidate.url, { environment, signal: controller.signal });
       capabilityList = {
         document: description.document,
         capabilities: description.capabilityLists,
@@ -242,32 +337,58 @@ async function openCandidate(candidate: DiscoveryCandidate): Promise<void> {
     }
   } catch (err) {
     capabilityList = undefined;
-    showError(candidateStatus, err, `Failed to open ${candidate.url}`);
-    renderCapabilities(capabilityContainer, capabilityList, (entry) => void openCapability(entry));
+    if (!controller.signal.aborted) showError(candidateStatus, err, `Failed to open ${candidate.url}`);
+    renderCapabilities(
+      capabilityContainer,
+      capabilityList,
+      (entry) => void openCapability(entry),
+      (url) => void openDescribedBy(url)
+    );
     return;
+  } finally {
+    if (activeController === controller) setBusy(null);
   }
   if (capabilityList?.capabilities.length) openCapabilitiesSection();
-  renderCapabilities(capabilityContainer, capabilityList, (entry) => void openCapability(entry));
+  renderCapabilities(
+    capabilityContainer,
+    capabilityList,
+    (entry) => void openCapability(entry),
+    (url) => void openDescribedBy(url)
+  );
   const firstList = capabilityList?.capabilities.find((entry) => entry.capability === "resourcelist" || entry.capability === "changelist");
   if (firstList) await openCapability(firstList);
 }
 
 async function openCapability(entry: CapabilityEntry): Promise<void> {
-  try {
-    if (entry.capability === "resourcelist") {
-      const list = await getResourceList(entry.uri, { environment });
+  if (entry.capability === "resourcelist") {
+    const controller = new AbortController();
+    activeController?.abort();
+    setBusy("Loading resources…", controller);
+    try {
+      const list = await getResourceList(entry.uri, { environment, signal: controller.signal });
       resources = list.resources;
       refreshResources();
       refreshCollections();
       activateTab("resources");
-    } else if (entry.capability === "changelist") {
-      const list = await getChangeList(entry.uri, { environment });
+    } catch (err) {
+      if (!controller.signal.aborted) showError(candidateStatus, err, `Failed to load ${entry.capability} from ${entry.uri}`);
+    } finally {
+      if (activeController === controller) setBusy(null);
+    }
+  } else if (entry.capability === "changelist") {
+    const controller = new AbortController();
+    activeController?.abort();
+    setBusy("Loading changes…", controller);
+    try {
+      const list = await getChangeList(entry.uri, { environment, signal: controller.signal });
       changes = list.changes;
       renderChanges(changeContainer, changes, changeFilter.value);
       activateTab("changes");
+    } catch (err) {
+      if (!controller.signal.aborted) showError(candidateStatus, err, `Failed to load ${entry.capability} from ${entry.uri}`);
+    } finally {
+      if (activeController === controller) setBusy(null);
     }
-  } catch (err) {
-    showError(candidateStatus, err, `Failed to load ${entry.capability} from ${entry.uri}`);
   }
 }
 
@@ -276,23 +397,52 @@ urlInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") void runDiscovery();
 });
 el<HTMLButtonElement>("download-selected").addEventListener("click", () => {
+  const controller = new AbortController();
+  activeController?.abort();
+  setBusy("Downloading…", controller);
   void startDownload(
     resources.filter((r) => selectedResources.has(r.uri)),
     destinationInput.value,
     overwriteInput.checked,
-    { log: downloadLog, environment }
-  );
+    {
+      log: downloadLog,
+      environment,
+      signal: controller.signal,
+      onProgress: (event) => setBusy(event.completed >= event.total ? null : `Downloading… ${event.completed}/${event.total}`, controller)
+    }
+  ).finally(() => {
+    if (activeController === controller) setBusy(null);
+  });
+});
+el<HTMLButtonElement>("show-description").addEventListener("click", () => {
+  const url = capabilityList?.describedBy;
+  if (url) void openDescribedBy(url);
 });
 el<HTMLButtonElement>("sync-all").addEventListener("click", () => {
+  const controller = new AbortController();
+  activeController?.abort();
+  setBusy("Syncing…", controller);
   void startDownload([...resources, ...changes.filter((c) => c.change === "deleted")], destinationInput.value, overwriteInput.checked, {
     log: downloadLog,
-    environment
+    environment,
+    signal: controller.signal,
+    onProgress: (event) => setBusy(event.completed >= event.total ? null : `Syncing… ${event.completed}/${event.total}`, controller)
+  }).finally(() => {
+    if (activeController === controller) setBusy(null);
   });
 });
 el<HTMLButtonElement>("sync-changes").addEventListener("click", () => {
+  const controller = new AbortController();
+  activeController?.abort();
+  setBusy("Applying changes…", controller);
   void startDownload(changes, destinationInput.value, overwriteInput.checked, {
     log: downloadLog,
-    environment
+    environment,
+    signal: controller.signal,
+    onProgress: (event) =>
+      setBusy(event.completed >= event.total ? null : `Applying changes… ${event.completed}/${event.total}`, controller)
+  }).finally(() => {
+    if (activeController === controller) setBusy(null);
   });
 });
 el<HTMLButtonElement>("choose-destination").addEventListener("click", async () => {

@@ -4,6 +4,8 @@ import { tauriWriter } from "../environment.js";
 export interface DownloadUiOptions {
   log: HTMLElement;
   environment: ResyncEnvironment;
+  signal?: AbortSignal;
+  onProgress?: (event: DownloadEvent) => void;
 }
 
 export async function startDownload(
@@ -20,26 +22,40 @@ export async function startDownload(
     options.log.textContent = "No resources selected.\n";
     return;
   }
+  if (options.signal?.aborted) {
+    options.log.textContent = "Download cancelled.\n";
+    return;
+  }
   options.log.textContent = "";
   const append = (event: DownloadEvent) => {
     const line = `[${event.completed}/${event.total}] ${event.phase} ${event.uri}${event.relativePath ? ` -> ${event.relativePath}` : ""}${event.message ? ` (${event.message})` : ""}\n`;
     options.log.textContent += line;
     options.log.scrollTop = options.log.scrollHeight;
+    options.onProgress?.(event);
   };
-  const result = await downloadResources({
-    destination,
-    resources,
-    environment: options.environment,
-    writer: tauriWriter,
-    overwrite,
-    onProgress: append,
-    stateKey: `resync:gui:${destination}`
-  });
-  append({
-    phase: "done",
-    uri: "",
-    message: `downloaded=${result.downloaded} skipped=${result.skipped} deleted=${result.deleted} failed=${result.failed}`,
-    completed: result.total,
-    total: result.total
-  });
+  try {
+    const result = await downloadResources({
+      destination,
+      resources,
+      environment: options.environment,
+      writer: tauriWriter,
+      overwrite,
+      onProgress: append,
+      stateKey: `resync:gui:${destination}`,
+      ...(options.signal ? { signal: options.signal } : {})
+    });
+    append({
+      phase: "done",
+      uri: "",
+      message: `downloaded=${result.downloaded} skipped=${result.skipped} deleted=${result.deleted} failed=${result.failed}`,
+      completed: result.total,
+      total: result.total
+    });
+  } catch (err) {
+    if (options.signal?.aborted) {
+      append({ phase: "done", uri: "", message: "cancelled", completed: resources.length, total: resources.length });
+      return;
+    }
+    throw err;
+  }
 }
