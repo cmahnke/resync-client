@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getCapabilityList, getChangeList, getResourceList, getSourceDescription } from "../src/documents.js";
+import { buildResourceSets, getCapabilityList, getChangeList, getResourceList, getSourceDescription } from "../src/documents.js";
 import { createNodeEnvironment, MemoryStorage } from "../src/environment.js";
 import { fixture, makeFetch } from "./helpers.js";
 
@@ -38,6 +38,41 @@ describe("ResourceSync documents", () => {
     });
     expect(result.capabilities.map((c) => c.capability)).toEqual(["resourcelist", "resourcedump", "changelist", "custom-capability"]);
     expect(result.up).toBe("http://example.com/resourcesync_description.xml");
+  });
+
+  it("reads a capability list with dc:title metadata", async () => {
+    const result = await getCapabilityList("http://example.com/dataset1/capabilitylist.xml", {
+      environment: env({
+        "http://example.com/dataset1/capabilitylist.xml": {
+          body: fixture("capability-list-titled.xml"),
+          headers: xml
+        }
+      })
+    });
+    expect(result.document.title).toBe("9/11 TV");
+    expect(result.capabilities.map((c) => c.title)).toEqual(["9/11 TV news broadcasts", "Full archive dump", undefined]);
+  });
+
+  it("reads a capability list with dc:title rs:md attributes", async () => {
+    const result = await getCapabilityList("http://example.com/dataset1/capabilitylist.xml", {
+      environment: env({
+        "http://example.com/dataset1/capabilitylist.xml": {
+          body: fixture("capability-list-titled-attr.xml"),
+          headers: xml
+        }
+      })
+    });
+    expect(result.document.title).toBe("Example Archive");
+    expect(result.capabilities.map((c) => c.title)).toEqual(["Example Archive", "Example Archive", undefined]);
+  });
+
+  it("prefers dc:title for resource set labels", () => {
+    const titled = buildResourceSets([{ uri: "http://example.com/capabilitylist.xml", capabilities: [], title: "9/11 TV" }]);
+    expect(titled[0]?.label).toBe("9/11 TV");
+    expect(titled[0]?.title).toBe("9/11 TV");
+    const plain = buildResourceSets([{ uri: "http://example.com/set/capabilitylist.xml", capabilities: [] }]);
+    expect(plain[0]?.label).toBe("capabilitylist.xml");
+    expect(plain[0]?.title).toBeUndefined();
   });
 
   it("reads a resource list", async () => {

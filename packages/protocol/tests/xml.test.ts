@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findUpLink, parseMetadata, parseResources, parseSitemapDocument, parseSitemapIndexLocs } from "../src/xml.js";
+import { findTitle, findUpLink, parseMetadata, parseResources, parseSitemapDocument, parseSitemapIndexLocs } from "../src/xml.js";
 import { XmlParseError } from "../src/errors.js";
 import { fixture } from "./helpers.js";
 
@@ -39,6 +39,36 @@ describe("sitemap XML parsing", () => {
   it("handles multiple metadata and link elements", () => {
     const doc = parseSitemapDocument(fixture("capability-list.xml"), "http://example.com/capabilitylist.xml");
     expect(doc.links.map((l) => l.rel)).toEqual(["describedby", "up"]);
+    expect(doc.title).toBeUndefined();
+  });
+
+  it("parses document and entry dc:title elements", () => {
+    const doc = parseSitemapDocument(fixture("capability-list-titled.xml"), "http://example.com/capabilitylist.xml");
+    expect(doc.title).toBe("9/11 TV");
+    const rawEntries = (doc.raw as Record<string, unknown>)["url"] as unknown[];
+    expect(findTitle(rawEntries[0])).toBe("9/11 TV news broadcasts");
+    expect(findTitle(rawEntries[1])).toBe("Full archive dump");
+    expect(findTitle(rawEntries[2])).toBeUndefined();
+  });
+
+  it("parses dc:title attributes on rs:md elements", () => {
+    const doc = parseSitemapDocument(fixture("capability-list-titled-attr.xml"), "http://example.com/capabilitylist.xml");
+    expect(doc.title).toBe("Example Archive");
+    const rawEntries = (doc.raw as Record<string, unknown>)["url"] as unknown[];
+    expect(findTitle(rawEntries[0])).toBeUndefined();
+    expect(rawEntries.every((entry) => findTitle(entry) === undefined)).toBe(true);
+  });
+
+  it("prefers dc:title elements over rs:md attributes", () => {
+    const text = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:rs="http://www.openarchives.org/rs/terms/"
+        xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <rs:md capability="capabilitylist" dc:title="Attribute title"/>
+  <dc:title>Element title</dc:title>
+</urlset>`;
+    const doc = parseSitemapDocument(text, "http://example.com/capabilitylist.xml");
+    expect(doc.title).toBe("Element title");
   });
 
   it("throws on malformed or unsupported XML", () => {

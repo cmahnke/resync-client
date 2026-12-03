@@ -13,11 +13,13 @@ import type {
 import { fetchText, normalizeUrl, safeParseUrl } from "./http.js";
 import {
   findDescribedByLink,
+  findTitle,
   findUpLink,
   parseMetadata,
   parseResourcesFromObject,
   parseSitemapDocument,
   parseSitemapIndexLocsFromObject,
+  titleFromMetadata,
   type XmlObject
 } from "./xml.js";
 import { DEFAULT_MAX_BYTES, DEFAULT_TIMEOUT_MS, resolveEnvironment } from "./environment.js";
@@ -34,6 +36,7 @@ export interface DocumentOptions {
 export interface DocumentEntry {
   uri: string;
   metadata: DocumentMetadata;
+  title?: string;
 }
 
 export function parseDocumentEntries(doc: SitemapDocument, baseUrl: string): DocumentEntry[] {
@@ -54,7 +57,8 @@ export function parseDocumentEntries(doc: SitemapDocument, baseUrl: string): Doc
     const mdCandidate = Object.entries(obj).find(([k]) => k === "rs:md" || k === "md")?.[1];
     const firstMd = Array.isArray(mdCandidate) ? mdCandidate[0] : mdCandidate;
     const metadata = parseMetadata(firstMd);
-    out.push({ uri, metadata });
+    const title = findTitle(obj) ?? titleFromMetadata(firstMd);
+    out.push({ uri, metadata, ...(title !== undefined ? { title } : {}) });
   }
   return out;
 }
@@ -72,7 +76,7 @@ async function loadDoc(url: string, options: DocumentOptions): Promise<{ doc: Si
 
 function toCapabilityEntry(entry: DocumentEntry): CapabilityEntry {
   const capability = entry.metadata.capability ?? "unknown";
-  return { capability, uri: entry.uri, metadata: entry.metadata, links: [] };
+  return { capability, uri: entry.uri, metadata: entry.metadata, links: [], ...(entry.title !== undefined ? { title: entry.title } : {}) };
 }
 
 export async function getSourceDescription(url: string, options: DocumentOptions = {}): Promise<SourceDescription> {
@@ -127,12 +131,12 @@ function labelFor(uri: string): string {
 }
 
 export function buildResourceSets(
-  capabilityLists: Array<{ uri: string; capabilities: CapabilityEntry[]; describedBy?: string; up?: string }>,
+  capabilityLists: Array<{ uri: string; capabilities: CapabilityEntry[]; describedBy?: string; up?: string; title?: string }>,
   source: ResourceSet["source"] = "capability-list"
 ): ResourceSet[] {
   return capabilityLists.map((entry) => ({
     uri: entry.uri,
-    label: labelFor(entry.uri),
+    ...(entry.title !== undefined ? { title: entry.title, label: entry.title } : { label: labelFor(entry.uri) }),
     capabilities: entry.capabilities,
     ...(entry.describedBy !== undefined ? { describedBy: entry.describedBy } : {}),
     ...(entry.up !== undefined ? { up: entry.up } : {}),

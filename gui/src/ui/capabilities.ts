@@ -9,6 +9,13 @@ export function renderCapabilities(
 ): void {
   container.replaceChildren();
   if (!list) return;
+  const documentTitle = list.document.title;
+  if (documentTitle) {
+    const heading = document.createElement("div");
+    heading.className = "capability-title";
+    heading.textContent = documentTitle;
+    container.append(heading);
+  }
   if (list.describedBy) {
     const row = document.createElement("div");
     const button = document.createElement("button");
@@ -24,7 +31,7 @@ export function renderCapabilities(
     const button = document.createElement("button");
     button.title = entry.uri;
     const label = document.createElement("div");
-    label.textContent = entry.capability;
+    label.textContent = entry.title ?? entry.capability;
     const uri = document.createElement("div");
     uri.className = "candidate-method";
     uri.textContent = entry.uri;

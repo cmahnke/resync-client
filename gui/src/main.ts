@@ -33,6 +33,7 @@ function el<T extends HTMLElement>(id: string): T {
 }
 
 const environment = guiEnvironment();
+const discoverForm = el<HTMLFormElement>("discover-form");
 const urlInput = el<HTMLInputElement>("source-url");
 const candidateContainer = el("candidates");
 const candidateStatus = el("discovery-status");
@@ -79,6 +80,7 @@ function setBusy(label: string | null, controller?: AbortController): void {
   busyCancel.disabled = !controller;
   if (!inTauri || !label) {
     busyOverlay.hidden = true;
+    if (!label) urlInput.focus();
     return;
   }
   busyLabel.textContent = label;
@@ -90,6 +92,7 @@ function setBusy(label: string | null, controller?: AbortController): void {
 busyCancel.addEventListener("click", () => {
   activeController?.abort();
   setBusy(null);
+  urlInput.focus();
 });
 
 let capabilityList: CapabilityList | undefined;
@@ -134,6 +137,11 @@ function getSectionForControl(controlId: string): CollapsibleSection | undefined
   return getCollapsibleSections().find((section) => section.bodyIds.includes(controlId));
 }
 
+function openDiscoverySection(): void {
+  const section = getSectionForControl("candidates");
+  if (section) setSectionExpanded(section, true);
+}
+
 function openCollectionsSection(): void {
   const section = getSectionForControl("collections");
   if (section) setSectionExpanded(section, true);
@@ -162,6 +170,7 @@ function refreshCollections(filterCollection?: string): void {
     (url) => void openDescribedBy(url)
   );
   if (collectionView.sets.length > 1 || collectionView.groups.length > 0) openCollectionsSection();
+  else openDiscoverySection();
 }
 
 function collectionLabel(href: string): string {
@@ -251,7 +260,11 @@ function showError(container: HTMLElement, err: unknown, prefix: string): void {
 
 async function runDiscovery(url?: string): Promise<void> {
   const target = (url ?? urlInput.value).trim();
-  if (!target) return;
+  if (!target) {
+    candidateStatus.textContent = "Enter a site URL and press Discover.";
+    urlInput.focus();
+    return;
+  }
   urlInput.value = target;
   candidateStatus.textContent = "Discovering…";
   const controller = new AbortController();
@@ -299,6 +312,7 @@ async function runDiscovery(url?: string): Promise<void> {
   renderChanges(changeContainer, [], "");
   resourceSets = discoveryResult.sets?.length ? discoveryResult.sets : [];
   refreshCollections();
+  openDiscoverySection();
   const autoOpen = discoveryResult.candidates.find(
     (candidate) => candidate.kind === "capability-list" || candidate.kind === "resource-list" || candidate.kind === "change-list"
   );
@@ -392,9 +406,9 @@ async function openCapability(entry: CapabilityEntry): Promise<void> {
   }
 }
 
-el<HTMLButtonElement>("discover").addEventListener("click", () => void runDiscovery());
-urlInput.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") void runDiscovery();
+discoverForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void runDiscovery();
 });
 el<HTMLButtonElement>("download-selected").addEventListener("click", () => {
   const controller = new AbortController();

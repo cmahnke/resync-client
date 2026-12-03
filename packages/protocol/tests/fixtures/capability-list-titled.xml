@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:rs="http://www.openarchives.org/rs/terms/"
+        xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <rs:ln rel="describedby" href="http://example.com/info_about_set1_of_resources.xml"/>
+  <rs:md capability="capabilitylist"/>
+  <dc:title>9/11 TV</dc:title>
+  <url>
+    <loc>http://example.com/dataset1/resourcelist.xml</loc>
+    <rs:md capability="resourcelist"/>
+    <dc:title>9/11 TV news broadcasts</dc:title>
+  </url>
+  <url>
+    <loc>http://example.com/dataset1/resourcedump.xml</loc>
+    <rs:md capability="resourcedump"/>
+    <dc:title>Full archive dump</dc:title>
+  </url>
+  <url>
+    <loc>http://example.com/dataset1/changelist.xml</loc>
+    <rs:md capability="changelist"/>
+  </url>
+</urlset>

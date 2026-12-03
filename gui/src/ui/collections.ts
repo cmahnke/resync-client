@@ -36,7 +36,20 @@ export function renderCollections(
   onOpenDescribedBy?: (url: string) => void
 ): void {
   container.replaceChildren();
-  if (!view) return;
+  if (!view) {
+    const empty = document.createElement("div");
+    empty.className = "candidate-method";
+    empty.textContent = "No collections found.";
+    container.append(empty);
+    return;
+  }
+
+  if (view.sets.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "candidate-method";
+    empty.textContent = "No resource sets found.";
+    container.append(empty);
+  }
 
   if (view.sets.length > 1) {
     const heading = document.createElement("div");

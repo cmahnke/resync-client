@@ -60,6 +60,7 @@ export interface Resource {
 export interface SitemapDocument {
   kind: "urlset" | "sitemapindex";
   capability?: Capability;
+  title?: string;
   at?: string;
   completed?: string;
   from?: string;
@@ -87,6 +88,7 @@ export interface ChangeList {
 export interface CapabilityEntry {
   capability: Capability;
   uri: string;
+  title?: string;
   metadata: DocumentMetadata;
   links: Link[];
 }
@@ -111,6 +113,7 @@ export interface SourceDescription {
 export interface ResourceSet {
   uri: string;
   label: string;
+  title?: string;
   capabilities: CapabilityEntry[];
   describedBy?: string;
   up?: string;

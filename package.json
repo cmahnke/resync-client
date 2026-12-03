@@ -22,7 +22,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "clean": "rimraf packages/protocol/dist packages/protocol/coverage packages/cli/dist gui/dist pages/dist",
+    "clean": "rimraf packages/protocol/dist packages/protocol/coverage packages/cli/dist gui/dist dist",
     "clean:force": "rimraf node_modules packages/protocol/dist packages/protocol/coverage packages/cli/dist gui/dist pages/dist gui/src-tauri/target",
     "pages:dev": "npm run build -w @projektemacher/resync-protocol && vite",
     "pages:build": "npm run build -w @projektemacher/resync-protocol && vite build",

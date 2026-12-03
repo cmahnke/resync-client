@@ -16,7 +16,7 @@ export interface ResourcesUiState {
 }
 
 export function defaultResourcesState(): ResourcesUiState {
-  return { sort: null, page: 1, filterKey: "" };
+  return { sort: { key: "lastmod", direction: "desc" }, page: 1, filterKey: "" };
 }
 
 export function compareResources(a: Resource, b: Resource, sort: SortState): number {

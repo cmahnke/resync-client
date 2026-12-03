@@ -24,6 +24,12 @@ body {
   background: #17263a;
   color: #fff;
 }
+#discover-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
 .brand {
   font-weight: 700;
   font-size: 16px;
@@ -217,6 +223,15 @@ main {
 .candidate-method {
   font-size: 11px;
   color: #64748b;
+}
+.capability-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 0;
 }
 .candidate-selected {
   border-color: #2b6cb0;

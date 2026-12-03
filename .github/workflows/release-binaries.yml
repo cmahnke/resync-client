@@ -1,0 +1,75 @@
+name: Build desktop bundles
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bundles-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bundles:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            os: macos-latest
+            bundles: dmg
+          - name: macOS (Intel)
+            os: macos-13
+            bundles: dmg
+          - name: Linux
+            os: ubuntu-latest
+            bundles: appimage,deb,rpm
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+      - name: Install dependencies
+        run: npm ci
+      - name: Bundle Node runtime for sidecar
+        run: npm run bundle:node
+      - name: Build packages
+        run: npm run build:packages
+      - name: Tauri build
+        run: npm run tauri:build -w resync-gui -- --bundles ${{ matrix.bundles }}
+      - name: Collect artifacts
+        id: artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/bundles"
+          mkdir -p "$out"
+          while IFS= read -r -d '' file; do
+            cp "$file" "$out/"
+          done < <(find gui/src-tauri/target -type f \( -name "*.dmg" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \) -not -name "rw.*" -print0)
+          echo "dir=$out" >> "$GITHUB_OUTPUT"
+          ls -la "$out"
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: bundles-${{ matrix.os }}
+          path: ${{ steps.artifacts.outputs.dir }}
+          if-no-files-found: error
+      - name: Attach to release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ steps.artifacts.outputs.dir }}/*.dmg
+            ${{ steps.artifacts.outputs.dir }}/*.AppImage
+            ${{ steps.artifacts.outputs.dir }}/*.deb
+            ${{ steps.artifacts.outputs.dir }}/*.rpm

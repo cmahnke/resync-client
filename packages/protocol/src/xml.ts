@@ -137,11 +137,25 @@ function parseRoot(text: string, sourceUrl?: string): { kind: "urlset" | "sitema
   throw new XmlParseError(`expected urlset or sitemapindex root in ${sourceUrl ?? "document"}`, sourceUrl);
 }
 
+export function findTitle(obj: unknown): string | undefined {
+  const title = textValue(childByLocalName(obj, "title")[0]);
+  if (title === undefined || title === "") return undefined;
+  return title;
+}
+
+export function titleFromMetadata(md: unknown): string | undefined {
+  const value = attrs(md)["dc:title"];
+  if (value === undefined || value === "") return undefined;
+  return value;
+}
+
 export function parseSitemapDocument(text: string, sourceUrl?: string): SitemapDocument {
   const { kind, root } = parseRoot(text, sourceUrl);
   const md = childByLocalName(root, "md")[0];
   const meta = parseMetadata(md);
   const doc: SitemapDocument = { kind, links: parseLinks(root, sourceUrl), raw: root };
+  const title = findTitle(root) ?? titleFromMetadata(md);
+  if (title !== undefined) doc.title = title;
   if (meta.capability !== undefined) doc.capability = meta.capability;
   if (meta.at !== undefined) doc.at = meta.at;
   if (meta.completed !== undefined) doc.completed = meta.completed;

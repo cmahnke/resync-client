@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ResourceSync Inspector</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <h1>ResourceSync Inspector</h1>
+        Discover and inspect a repository using the
+        <code>@projektemacher/resync-protocol</code> TypeScript library.
+      </header>
+      <form id="inspect-form">
+        <input id="site-url" type="url" placeholder="https://example.org/" required aria-label="Repository site URL" />
+        <button type="submit">Inspect</button>
+      </form>
+      <p id="status" class="status">Enter a site URL to begin.</p>
+
+      <section>
+        <h2>Detection summary</h2>
+        <dl id="detection" class="panel detection">
+          <dt>Status</dt>
+          <dd>Enter a site URL above.</dd>
+        </dl>
+      </section>
+
+      <section>
+        <h2>Discovery candidates</h2>
+        <div id="candidates" class="panel"></div>
+      </section>
+      <section>
+        <h2>Capabilities</h2>
+        <div id="capabilities" class="panel"></div>
+      </section>
+      <section>
+        <h2>Resources</h2>
+        <div id="resources" class="panel"></div>
+      </section>
+      <section>
+        <h2>Changes</h2>
+        <div id="changes" class="panel"></div>
+      </section>
+      <footer>
+        <a href="../">Project home</a> ·
+        <a href="https://github.com/cmahnke/resync-client">GitHub repository</a>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

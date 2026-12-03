@@ -9,9 +9,18 @@
   <body>
     <header class="topbar">
       <div class="brand">ResourceSync <span>Client</span></div>
-      <input id="source-url" type="url" placeholder="https://example.org/" aria-label="Source site URL" />
-      <button id="discover" class="primary">Discover</button>
-      <button id="sync-all">Sync all</button>
+      <form id="discover-form">
+        <input
+          id="source-url"
+          type="text"
+          inputmode="url"
+          autocomplete="url"
+          placeholder="https://example.org/"
+          aria-label="Source site URL"
+        />
+        <button id="discover" class="primary" type="submit">Discover</button>
+        <button id="sync-all" type="button">Sync all</button>
+      </form>
     </header>
 
     <div class="layout">

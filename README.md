@@ -59,13 +59,25 @@ The development and production entrypoints are also exposed as `npm run gui:dev`
 
 Enter a site URL, choose one of the discovered candidates, then open a Resource List or Change List from the capability tree. Resources and changes can be filtered, selected, and downloaded to a local directory with hash verification and deletion handling. The Specification tab displays the Open Archives specification pages with in-app navigation.
 
-## GitHub Pages inspector
+## GitHub Pages site
 
-Run locally with `npm run pages:dev` (or build with `npm run pages:build`).
+The project page is a Vite multi-page build: the landing page (`index.html`) plus the web inspector
+(`inspector/`). Run locally with `npm run pages:dev`, or build with `npm run pages:build` (base path comes from
+`VITE_BASE`, defaulting to `/resync-client/`). It is deployed to GitHub Pages by `.github/workflows/pages.yml` on
+pushes to `main`.
+
+Browser CORS rules may block some sources in the inspector; use the CLI or desktop app for unrestricted discovery.
+
+Landing page screenshots live in `public/screenshots/` (`gui-discovery.png`, `gui-resources.png`,
+`gui-changes.png`). Capture them with `scripts/capture-screenshots.sh` (macOS: builds and launches the desktop
+app, drives it via `--url` startup discovery and timed window captures — a small local fixture source
+(`scripts/capture-fixture.mjs`) provides the change list view; requires Screen Recording permission for the
+invoking terminal). Missing screenshots degrade gracefully on the page.
+
+Unsigned desktop bundles (macOS DMG, Linux AppImage/deb/rpm) are built by
+`.github/workflows/release-binaries.yml` on releases and attached to GitHub Releases.
 
 Generate the protocol API reference with `npm run docs` (output under `docs/api`).
-
-`pages/` is a Vite site that imports `@projektemacher/resync-protocol` directly and runs discovery/list/changes in the browser. It is deployed by `.github/workflows/pages.yml`. Browser CORS rules may block some sources; use the CLI or desktop app for unrestricted discovery.
 
 ## Development
 

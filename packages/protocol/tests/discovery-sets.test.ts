@@ -30,4 +30,21 @@ describe("multi-set discovery", () => {
     expect(capabilityLists).toContain("http://example.com/set-b/capabilitylist.xml");
     expect(result.capabilityLists.some((candidate) => candidate.method === "source-description")).toBe(true);
   });
+
+  it("uses document dc:title as resource set label", async () => {
+    const url = "https://example.com/.well-known/resourcesync";
+    const result = await discover("https://example.com/", {
+      environment: environment({
+        [url]: { body: fixture("source-description.xml"), headers: { "content-type": "application/xml" } },
+        "http://example.com/dataset1/capabilitylist.xml": {
+          body: fixture("capability-list-titled.xml"),
+          headers: { "content-type": "application/xml" }
+        }
+      }),
+      methods: ["well-known"]
+    });
+    expect(result.sets).toHaveLength(1);
+    expect(result.sets[0]?.title).toBe("9/11 TV");
+    expect(result.sets[0]?.label).toBe("9/11 TV");
+  });
 });

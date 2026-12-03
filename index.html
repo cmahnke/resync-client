@@ -3,50 +3,196 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ResourceSync Inspector</title>
-    <link rel="stylesheet" href="/src/styles.css" />
+    <meta
+      name="description"
+      content="ResourceSync Client — discovery, inspection and syncing of ResourceSync repositories. TypeScript library, CLI, and Tauri desktop app."
+    />
+    <title>ResourceSync Client</title>
+    <link rel="stylesheet" href="./landing.css" />
   </head>
   <body>
     <main class="page">
-      <header>
-        <h1>ResourceSync Inspector</h1>
-        Discover and inspect a repository using the
-        <code>@projektemacher/resync-protocol</code> TypeScript library.
+      <nav class="top">
+        <strong>ResourceSync Client</strong>
+        <span class="spacer"></span>
+        <a href="./inspector/">Inspector</a>
+        <a href="https://github.com/cmahnke/resync-client/releases">Downloads</a>
+        <a href="https://github.com/cmahnke/resync-client">GitHub</a>
+      </nav>
+
+      <header class="hero">
+        <h1>ResourceSync Client</h1>
+        <p>
+          Discover, inspect and synchronize repositories that publish their resources using the
+          <a href="https://openarchives.org/rs/1.1/resourcesync">ResourceSync framework</a>. Ships as a browser-safe TypeScript library, a
+          command line client, and a cross-platform desktop app.
+        </p>
+        <p class="actions">
+          <a class="button" href="./inspector/">Open the web inspector</a>
+          <a class="button secondary" href="https://github.com/cmahnke/resync-client/releases">Download desktop app</a>
+        </p>
       </header>
-      <form id="inspect-form">
-        <input id="site-url" type="url" placeholder="https://example.org/" required aria-label="Repository site URL" />
-        <button type="submit">Inspect</button>
-      </form>
-      <p id="status" class="status">Enter a site URL to begin.</p>
 
-      <section>
-        <h2>Detection summary</h2>
-        <dl id="detection" class="panel detection">
-          <dt>Status</dt>
-          <dd>Enter a site URL above.</dd>
-        </dl>
+      <section id="screenshots">
+        <h2>Screenshots</h2>
+        <p class="muted">
+          Desktop app discovering <a href="https://projektemacher.org/">projektemacher.org</a>, a live ResourceSync source.
+        </p>
+        <div class="shots">
+          <figure>
+            <img
+              src="./screenshots/gui-discovery.png"
+              alt="Desktop app: discovery of projektemacher.org with the probe log"
+              loading="lazy"
+              onerror="this.closest('figure').classList.add('missing')"
+            />
+            <figcaption>Discovery — candidates, methods and probe log</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="./screenshots/gui-resources.png"
+              alt="Desktop app: resource list table with filters and selection"
+              loading="lazy"
+              onerror="this.closest('figure').classList.add('missing')"
+            />
+            <figcaption>Resource list — filter, select and download</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="./screenshots/gui-changes.png"
+              alt="Desktop app: change list with created, updated and deleted resources"
+              loading="lazy"
+              onerror="this.closest('figure').classList.add('missing')"
+            />
+            <figcaption>Change list — incremental sync</figcaption>
+          </figure>
+        </div>
       </section>
 
-      <section>
-        <h2>Discovery candidates</h2>
-        <div id="candidates" class="panel"></div>
+      <section id="downloads">
+        <h2>Downloads</h2>
+        <p>
+          Unsigned desktop builds are attached to
+          <a href="https://github.com/cmahnke/resync-client/releases">GitHub Releases</a>. Because they are not signed or notarized, your
+          operating system will ask for extra confirmation on first launch:
+        </p>
+        <ul class="notes">
+          <li>
+            <strong>macOS</strong>: the app is ad-hoc signed. If Gatekeeper blocks it, right-click the app and choose <em>Open</em>, or run
+            <code>xattr -cr /Applications/ResourceSync\ Client.app</code>.
+          </li>
+          <li><strong>Linux</strong>: AppImage, deb and rpm packages; no extra steps.</li>
+        </ul>
+        <table>
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th>Artifacts</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>macOS (Apple Silicon)</td>
+              <td><code>aarch64</code> DMG</td>
+            </tr>
+            <tr>
+              <td>macOS (Intel)</td>
+              <td><code>x64</code> DMG</td>
+            </tr>
+            <tr>
+              <td>Linux x64</td>
+              <td>AppImage, <code>.deb</code>, <code>.rpm</code></td>
+            </tr>
+          </tbody>
+        </table>
       </section>
-      <section>
-        <h2>Capabilities</h2>
-        <div id="capabilities" class="panel"></div>
+
+      <section id="packages">
+        <h2>Packages</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Package</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <a href="https://www.npmjs.com/package/@projektemacher/resync-protocol"><code>@projektemacher/resync-protocol</code></a>
+              </td>
+              <td>
+                Browser-safe TypeScript library: discovery, capability/resource/change lists, downloads, sync state, spec-page rewriting.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <a href="https://www.npmjs.com/package/@projektemacher/resync-cli"><code>@projektemacher/resync-cli</code></a>
+              </td>
+              <td>Commander-based CLI, used directly or as the GUI headless sidecar.</td>
+            </tr>
+            <tr>
+              <td><code>resync-gui</code></td>
+              <td>Tauri 2 desktop app (vanilla TypeScript frontend, minimal Rust shell).</td>
+            </tr>
+          </tbody>
+        </table>
       </section>
-      <section>
-        <h2>Resources</h2>
-        <div id="resources" class="panel"></div>
+
+      <section id="usage">
+        <h2>How to use</h2>
+        <h3>Web inspector</h3>
+        <p>
+          The <a href="./inspector/">inspector</a> runs entirely in the browser: enter a site URL, pick a discovery candidate and open a
+          resource or change list. Browser CORS rules may block some sources — use the CLI or the desktop app for unrestricted discovery.
+        </p>
+        <h3>CLI</h3>
+        <pre><code>npm install @projektemacher/resync-cli
+resync discover --url https://example.org/ --format json
+resync list --url https://example.org/
+resync changes --url https://example.org/
+resync sync --url https://example.org/ --destination ./downloads</code></pre>
+        <h3>Desktop app</h3>
+        <p>
+          Enter a site URL, choose one of the discovered candidates, then open a Resource List or Change List from the capability sidebar.
+          Resources and changes can be filtered, selected, and downloaded to a local directory with hash verification and deletion handling.
+          The Specification tab displays the Open Archives specification pages with in-app navigation.
+        </p>
+        <h3>Discovery methods</h3>
+        <p>
+          All surfaces share the same protocol code and combine <code>/.well-known/resourcesync</code>, HTTP
+          <code>Link: … rel="resourcesync"</code>, HTML <code>&lt;link rel="resourcesync"&gt;</code>, <code>robots.txt</code>
+          <code>Sitemap:</code> directives plus <code>up</code> links, and heuristic probing of common paths
+          (<code>/capabilitylist.xml</code>, <code>/resourcelist.xml</code>, …). Candidates are deduplicated, validated and ranked by method
+          reliability.
+        </p>
       </section>
-      <section>
-        <h2>Changes</h2>
-        <div id="changes" class="panel"></div>
+
+      <section id="build">
+        <h2>Build from source</h2>
+        <p>Requires Node.js 24+ and, for the desktop app, Rust 1.78+.</p>
+        <pre><code>git clone https://github.com/cmahnke/resync-client.git
+cd resync-client
+npm install
+npm run build        # all TypeScript workspaces
+npm test             # protocol Vitest suite + CLI integration tests
+
+npm run tauri:dev    # run the desktop app in development
+npm run tauri:build  # build the desktop app and its bundles
+npm run bundle:node  # fetch a Node runtime for the headless sidecar
+npm run docs         # generate the protocol API reference (typedoc)</code></pre>
+        <p class="muted">
+          Continuous integration runs lint, format, typecheck, tests and the pages build via
+          <a href="https://github.com/cmahnke/resync-client/actions/workflows/ci.yml">GitHub Actions</a>; releases publish the npm packages
+          and unsigned desktop bundles.
+        </p>
       </section>
+
       <footer>
-        <a href="./docs/api/README.md">Protocol API reference</a>
+        <a href="https://github.com/cmahnke/resync-client">GitHub</a> ·
+        <a href="https://github.com/cmahnke/resync-client/releases">Releases</a> ·
+        <a href="./inspector/">Inspector</a>
       </footer>
     </main>
-    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

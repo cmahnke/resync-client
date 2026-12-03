@@ -329,7 +329,7 @@ async function buildResourceSetsForCandidates(
   env: { fetch: import("./types.js").FetchLike },
   opts: { timeoutMs: number; maxBytes: number; signal?: AbortSignal }
 ): Promise<ResourceSet[]> {
-  const inputs: Array<{ uri: string; capabilities: CapabilityEntry[]; describedBy?: string; up?: string }> = [];
+  const inputs: Array<{ uri: string; capabilities: CapabilityEntry[]; describedBy?: string; up?: string; title?: string }> = [];
   for (const candidate of capabilityLists) {
     try {
       const fetched = await fetchText(candidate.url, {
@@ -351,7 +351,8 @@ async function buildResourceSetsForCandidates(
         uri: fetched.url,
         capabilities: entries,
         ...(describedBy !== undefined ? { describedBy } : {}),
-        ...(up !== undefined ? { up } : {})
+        ...(up !== undefined ? { up } : {}),
+        ...(doc.title !== undefined ? { title: doc.title } : {})
       });
     } catch {
       inputs.push({ uri: candidate.url, capabilities: [] });

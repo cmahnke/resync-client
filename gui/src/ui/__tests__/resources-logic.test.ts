@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { PAGE_SIZE, compareResources, filterResources, paginateResources, sortResources } from "../resources-logic.js";
+import {
+  PAGE_SIZE,
+  compareResources,
+  defaultResourcesState,
+  filterResources,
+  paginateResources,
+  sortResources
+} from "../resources-logic.js";
 import type { Resource } from "@projektemacher/resync-protocol";
 
 function res(uri: string, lastmod?: string, hash?: string, length?: number, type?: string): Resource {
@@ -75,5 +82,12 @@ describe("resources-logic", () => {
     const b = res("b", undefined, undefined, undefined);
     expect(Number.isNaN(compareResources(a, b, { key: "lastmod", direction: "asc" }))).toBe(true);
     expect(compareResources(a, b, { key: "length", direction: "desc" }) === 0).toBe(true);
+  });
+
+  it("defaults to newest first by lastmod", () => {
+    expect(defaultResourcesState()).toEqual({ sort: { key: "lastmod", direction: "desc" }, page: 1, filterKey: "" });
+    const items = [res("http://example.com/a", "2020-01-01T00:00:00Z"), res("http://example.com/z", "2022-01-01T00:00:00Z")];
+    const sorted = sortResources(items, defaultResourcesState().sort);
+    expect(sorted.map((r) => r.uri)).toEqual(["http://example.com/z", "http://example.com/a"]);
   });
 });

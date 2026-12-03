@@ -187,7 +187,7 @@ const CHANGE_COLUMNS: Array<{ key: ChangeSortKey; label: string }> = [
 export function renderChanges(container: HTMLElement, changes: Resource[], filter: string): void {
   let state = changesUiStateByContainer.get(container);
   if (!state || state.filter !== filter) {
-    state = { sort: state?.sort ?? null, filter };
+    state = { sort: state?.sort ?? { key: "datetime", direction: "desc" }, filter };
     changesUiStateByContainer.set(container, state);
   }
   const visible = filter ? changes.filter((change: Resource) => change.change === filter) : changes;
