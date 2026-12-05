@@ -16,3 +16,15 @@ export function extractResourcesyncLinks(html: string, baseUrl: string): string[
   });
   return [...hrefs];
 }
+
+export function extractLinksetLinks(html: string, baseUrl: string): string[] {
+  const $ = cheerio.load(html);
+  const hrefs = new Set<string>();
+  $("link").each((_, el) => {
+    const rel = ($(el).attr("rel") ?? "").toLowerCase().split(/\s+/);
+    if (!rel.includes("linkset")) return;
+    const href = $(el).attr("href");
+    if (href) hrefs.add(safeResolveUrl(href, baseUrl));
+  });
+  return [...hrefs];
+}

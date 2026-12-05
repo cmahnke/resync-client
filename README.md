@@ -23,10 +23,13 @@ npm test
 ```sh
 node packages/cli/dist/bin.js --help
 node packages/cli/dist/bin.js discover --url https://example.org/ --format json
+node packages/cli/dist/bin.js discover --url https://example.org/ --methods linkset
 node packages/cli/dist/bin.js list --url https://example.org/
 node packages/cli/dist/bin.js changes --url https://example.org/
 node packages/cli/dist/bin.js sync --url https://example.org/ --destination ./downloads
 ```
+
+Pass `--methods <list>` to select discovery methods (`well-known`, `http-link-header`, `html-link`, `linkset`, `robots-txt`, `robots-sitemap`, `up-chain`, `source-description`, `heuristic`, `explicit`) or `--methods all` for everything; `--no-heuristic` disables heuristic probing and `--linkset-strict-anchors` restricts RFC 9264 Link Set links to those anchored at the linking resource.
 
 The Tauri binary exposes the same commands headlessly:
 
@@ -43,8 +46,9 @@ All surfaces use the same protocol code and combine:
 
 1. `/.well-known/resourcesync` (spec discovery);
 2. HTTP `Link: ... rel="resourcesync"` and HTML `<link rel="resourcesync">`;
-3. `robots.txt` `Sitemap:` directives plus `up` links;
-4. heuristic probing of common paths (`/resourcesync`, `/capabilitylist.xml`, `/resourcelist.xml`, `/sitemap.xml`, `/rs/`, …), validating each candidate via `rs:md` capabilities and `up`/`index` links.
+3. RFC 9264 Link Sets — `rel="linkset"` links in HTTP headers or HTML (followed from the site URL and any discovered document) lead to `application/linkset` / `application/linkset+json` documents, whose `resourcesync` and capability-related links are followed; anchors and `profile` URIs are recorded in the candidate provenance, and `linksetStrictAnchors` (`--linkset-strict-anchors`) restricts links to those anchored at the linking resource;
+4. `robots.txt` `Sitemap:` directives plus `up` links;
+5. heuristic probing of common paths (`/resourcesync`, `/capabilitylist.xml`, `/resourcelist.xml`, `/sitemap.xml`, `/rs/`, …), validating each candidate via `rs:md` capabilities and `up`/`index` links.
 
 Candidates are deduplicated, validated, and ranked by method reliability. Use `--no-heuristic` or the `methods` API option to restrict discovery to the specification-defined routes.
 

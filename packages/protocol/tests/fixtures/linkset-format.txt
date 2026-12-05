@@ -1,0 +1,6 @@
+<https://example.com/dataset1/capabilitylist.xml>
+  ; rel="resourcesync"
+  ; type="application/xml"
+  ; anchor="https://example.com/",
+<https://example.com/dataset1/changelist.xml>
+  ; rel="resourcesync"

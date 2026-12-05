@@ -1,6 +1,13 @@
 #!/usr/bin/env node
 import { Command } from "commander";
-import { discoverFromSiteUrl, downloadResources, getCapabilityList, getChangeList, getResourceList } from "@projektemacher/resync-protocol";
+import {
+  DISCOVERY_METHODS,
+  discoverFromSiteUrl,
+  downloadResources,
+  getCapabilityList,
+  getChangeList,
+  getResourceList
+} from "@projektemacher/resync-protocol";
 import type {
   CapabilityEntry,
   DiscoveryMethod,
@@ -16,6 +23,7 @@ interface GlobalOptions {
   format?: string;
   methods?: string;
   heuristic?: boolean;
+  linksetStrictAnchors?: boolean;
   limit?: string;
   destination?: string;
   overwrite?: boolean;
@@ -30,8 +38,9 @@ program
   .version("0.1.0")
   .option("-u, --url <url>", "site URL to discover")
   .option("-f, --format <format>", "output format: text or json", "text")
-  .option("-m, --methods <methods>", "comma-separated discovery methods")
+  .option("-m, --methods <methods>", `comma-separated discovery methods: ${DISCOVERY_METHODS.join(", ")} (or "all")`)
   .option("--no-heuristic", "disable heuristic path probing")
+  .option("--linkset-strict-anchors", "only accept Link Set (RFC 9264) links whose anchor matches the linking resource")
   .option("-v, --verbose", "print probe details and errors");
 
 function env(): ResyncEnvironment {
@@ -47,11 +56,30 @@ function targetUrl(options: GlobalOptions, positional?: string): string {
   return url;
 }
 
+function discoveryMethods(options: GlobalOptions): DiscoveryMethod[] | undefined {
+  if (!options.methods) return undefined;
+  const requested = options.methods
+    .split(",")
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean);
+  const known = new Set<string>(DISCOVERY_METHODS);
+  const unknown = requested.filter((name) => name !== "all" && !known.has(name));
+  if (unknown.length > 0) {
+    console.error(`error: unknown discovery method(s): ${unknown.join(", ")}`);
+    console.error(`valid methods: ${DISCOVERY_METHODS.join(", ")} (or "all")`);
+    process.exit(2);
+  }
+  if (requested.includes("all")) return [...DISCOVERY_METHODS];
+  return requested as DiscoveryMethod[];
+}
+
 function optionsFor(options: GlobalOptions) {
+  const methods = discoveryMethods(options);
   return {
     environment: env(),
     includeHeuristics: options.heuristic !== false,
-    ...(options.methods ? { methods: options.methods.split(",").filter(Boolean) as DiscoveryMethod[] } : {})
+    ...(methods ? { methods } : {}),
+    ...(options.linksetStrictAnchors ? { linksetStrictAnchors: true } : {})
   };
 }
 

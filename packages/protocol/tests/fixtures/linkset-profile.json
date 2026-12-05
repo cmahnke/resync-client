@@ -1,0 +1,9 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://example.com/",
+      "profile": [{ "href": "https://example.com/profiles/resourcesync" }],
+      "resourcesync": [{ "href": "https://example.com/dataset1/capabilitylist.xml" }]
+    }
+  ]
+}

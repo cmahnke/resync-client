@@ -2,6 +2,7 @@ export * from "./types.js";
 export * from "./errors.js";
 export * from "./environment.js";
 export * from "./link-header.js";
+export * from "./linkset.js";
 export * from "./http.js";
 export * from "./xml.js";
 export * from "./documents.js";

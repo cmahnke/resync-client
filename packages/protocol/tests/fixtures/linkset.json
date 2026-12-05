@@ -1,0 +1,13 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://example.com/",
+      "resourcesync": [{ "href": "https://example.com/dataset1/capabilitylist.xml", "type": "application/xml" }]
+    },
+    {
+      "anchor": "https://example.com/dataset2/",
+      "capabilitylist": [{ "href": "/dataset2/capabilitylist.xml" }],
+      "https://example.com/relations/custom": [{ "href": "https://example.com/ignored" }, { "href": "" }]
+    }
+  ]
+}

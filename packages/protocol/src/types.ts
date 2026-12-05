@@ -136,6 +136,7 @@ export type DiscoveryMethod =
   | "well-known"
   | "http-link-header"
   | "html-link"
+  | "linkset"
   | "robots-txt"
   | "robots-sitemap"
   | "up-chain"
@@ -281,6 +282,7 @@ export interface DiscoveryOptions {
   maxProbes?: number;
   concurrency?: number;
   includeHeuristics?: boolean;
+  linksetStrictAnchors?: boolean;
   maxRedirects?: number;
   maxBytes?: number;
   signal?: AbortSignal;

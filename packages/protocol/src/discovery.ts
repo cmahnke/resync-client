@@ -8,11 +8,12 @@ import type {
   ResourceSet,
   SitemapDocument
 } from "./types.js";
-import { fetchText, isHttpUrl, normalizeUrl, safeParseUrl } from "./http.js";
+import { fetchText, isHttpUrl, normalizeUrl, safeParseUrl, type FetchedText } from "./http.js";
 import { resolveEnvironment, DEFAULT_MAX_BYTES, DEFAULT_TIMEOUT_MS } from "./environment.js";
 import { findDescribedByLink, findUpLink, parseSitemapDocument } from "./xml.js";
 import { linkHeaderToLinks, safeResolveUrl } from "./link-header.js";
-import { extractResourcesyncLinks } from "./spec-html.js";
+import { extractLinksetLinks, extractResourcesyncLinks } from "./spec-html.js";
+import { loadLinkSet, RESOURCE_SYNC_LINKSET_RELS } from "./linkset.js";
 import { buildResourceSets, getCapabilityList, getSourceDescription, parseDocumentEntries } from "./documents.js";
 
 export const DEFAULT_HEURISTIC_PATHS = [
@@ -36,6 +37,7 @@ const METHOD_SCORES: Record<DiscoveryMethod, number> = {
   explicit: 100,
   "well-known": 95,
   "http-link-header": 88,
+  linkset: 87,
   "html-link": 85,
   "robots-txt": 80,
   "robots-sitemap": 75,
@@ -43,6 +45,29 @@ const METHOD_SCORES: Record<DiscoveryMethod, number> = {
   "source-description": 92,
   heuristic: 40
 };
+
+export const DISCOVERY_METHODS: DiscoveryMethod[] = [
+  "well-known",
+  "http-link-header",
+  "html-link",
+  "linkset",
+  "robots-txt",
+  "robots-sitemap",
+  "up-chain",
+  "source-description",
+  "heuristic",
+  "explicit"
+];
+
+export const DEFAULT_DISCOVERY_METHODS: DiscoveryMethod[] = [
+  "well-known",
+  "http-link-header",
+  "html-link",
+  "linkset",
+  "robots-txt",
+  "robots-sitemap",
+  "heuristic"
+];
 
 interface RawCandidate {
   url: string;
@@ -105,12 +130,13 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
   const env = options.environment ?? resolveEnvironment();
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
-  const methods = options.methods ?? ["well-known", "http-link-header", "html-link", "robots-txt", "robots-sitemap", "heuristic"];
+  const methods = options.methods ?? DEFAULT_DISCOVERY_METHODS;
   const origin = originFor(inputUrl);
   const base = baseFor(inputUrl);
   const raw: RawCandidate[] = [];
   const probesAttempted: string[] = [];
   const errors: string[] = [];
+  const followedLinkSets = new Set<string>();
 
   const probe = async (url: string, method: DiscoveryMethod, provenance: string[]): Promise<SitemapDocument | undefined> => {
     probesAttempted.push(url);
@@ -136,6 +162,7 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
           }
         }
       }
+      if (methods.includes("linkset")) await followLinkSetsFromResponse(fetched, provenance);
       return doc;
     } catch (err) {
       errors.push(`${url}: ${err instanceof Error ? err.message : String(err)}`);
@@ -143,6 +170,54 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
       return undefined;
     }
   };
+
+  async function followLinkSet(
+    linksetUrl: string,
+    contextUrl: string,
+    headerProfile: string | undefined,
+    provenanceBase: string[]
+  ): Promise<void> {
+    const key = normalizeUrl(linksetUrl);
+    if (followedLinkSets.has(key)) return;
+    followedLinkSets.add(key);
+    probesAttempted.push(linksetUrl);
+    options.onProbe?.({ url: linksetUrl, method: "linkset", status: "success" });
+    try {
+      const links = await loadLinkSet(linksetUrl, { fetchImpl: env.fetch, timeoutMs, maxBytes, signal: options.signal });
+      const profiles = [headerProfile, ...links.filter((l) => l.rel === "profile").map((l) => l.href)]
+        .filter((profile): profile is string => !!profile)
+        .map((profile) => `profile=${normalizeUrl(profile, linksetUrl)}`);
+      for (const link of links) {
+        if (!RESOURCE_SYNC_LINKSET_RELS.has(link.rel) || !isHttpUrl(link.href)) continue;
+        if (options.linksetStrictAnchors && link.anchor !== undefined && normalizeUrl(link.anchor) !== normalizeUrl(contextUrl)) {
+          continue;
+        }
+        const target = normalizeUrl(link.href);
+        const provenance = [...provenanceBase, "Link Set (RFC 9264)", `rel=${link.rel}`];
+        if (link.anchor !== undefined) provenance.push(`anchor=${link.anchor}`);
+        provenance.push(...profiles);
+        raw.push({ url: target, method: "linkset", provenance });
+        options.onProbe?.({ url: target, method: "linkset", status: "success", kind: "capability-list" });
+      }
+    } catch (err) {
+      errors.push(`${linksetUrl}: ${err instanceof Error ? err.message : String(err)}`);
+      options.onProbe?.({ url: linksetUrl, method: "linkset", status: "error" });
+    }
+  }
+
+  async function followLinkSetsFromResponse(fetched: FetchedText, provenanceBase: string[]): Promise<void> {
+    const headerProvenance = ["HTTP Link header", ...provenanceBase];
+    for (const link of linkHeaderToLinks(fetched.headers.get("link"), fetched.url)) {
+      if (link.rel === "linkset") await followLinkSet(link.href, fetched.url, link.raw?.["profile"], headerProvenance);
+    }
+    const contentType = (fetched.headers.get("content-type") ?? "").toLowerCase();
+    const looksHtml = contentType.includes("html") || /^\s*<(?:!doctype\s+html|html[\s>])/i.test(fetched.text);
+    if (!looksHtml) return;
+    const htmlProvenance = ["HTML <link>", ...provenanceBase];
+    for (const href of extractLinksetLinks(fetched.text, fetched.url)) {
+      await followLinkSet(href, fetched.url, undefined, htmlProvenance);
+    }
+  }
 
   const hasSourceAndCapabilityList = (): boolean => {
     const deduped = dedupeCandidates([...raw]);
@@ -154,12 +229,17 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
   if (methods.includes("well-known")) {
     const url = `${origin ?? base.replace(/\/+$/, "")}/.well-known/resourcesync`;
     await probe(url, "well-known", ["well-known URI"]);
-    if (hasSourceAndCapabilityList() && !methods.includes("http-link-header") && !methods.includes("html-link")) {
+    if (
+      hasSourceAndCapabilityList() &&
+      !methods.includes("http-link-header") &&
+      !methods.includes("html-link") &&
+      !methods.includes("linkset")
+    ) {
       return finalize();
     }
   }
 
-  if (methods.includes("http-link-header") || methods.includes("html-link")) {
+  if (methods.includes("http-link-header") || methods.includes("html-link") || methods.includes("linkset")) {
     probesAttempted.push(base);
     options.onProbe?.({ url: base, method: methods.includes("html-link") ? "html-link" : "http-link-header", status: "success" });
     try {
@@ -193,6 +273,7 @@ export async function discover(inputUrl: string, options: DiscoveryOptions = {})
           options.onProbe?.({ url: normalizeUrl(href, fetched.url), method: "html-link", status: "success", kind: "capability-list" });
         }
       }
+      if (methods.includes("linkset")) await followLinkSetsFromResponse(fetched, []);
     } catch (err) {
       errors.push(`${base}: ${err instanceof Error ? err.message : String(err)}`);
     }

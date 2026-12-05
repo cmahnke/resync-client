@@ -19,7 +19,7 @@ function serve(routes) {
       res.end("not found");
       return;
     }
-    res.writeHead(200, { "content-type": "application/xml", link: route.link ?? "" });
+    res.writeHead(200, { "content-type": "application/xml", link: route.link ?? "", ...(route.headers ?? {}) });
     res.end(route.body ?? "");
   });
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
@@ -75,4 +75,45 @@ test("CLI reports a missing URL", async () => {
   const result = await run(["discover"]);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /provide a site URL/);
+});
+
+test("discover supports --methods with linkset and all, and rejects unknown methods", async (t) => {
+  const routes = {};
+  const server = await serve(routes);
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const local = (name) => fixture(name).replaceAll("http://example.com", base);
+  Object.assign(routes, {
+    "/": {
+      body: "<html><body>home</body></html>",
+      headers: { "content-type": "text/html", link: `<${base}/linkset.json>; rel="linkset"; type="application/linkset+json"` }
+    },
+    "/linkset.json": {
+      body: fixture("linkset.json").replaceAll("https://example.com", base),
+      headers: { "content-type": "application/linkset+json" }
+    },
+    "/dataset1/capabilitylist.xml": { body: local("capability-list.xml") },
+    "/dataset2/capabilitylist.xml": { body: local("capability-list.xml") }
+  });
+
+  const only = await run(["discover", "--url", base, "--methods", "linkset", "--format", "json"]);
+  assert.equal(only.status, 0, only.stderr);
+  const discovery = JSON.parse(only.stdout);
+  const linksetCandidates = discovery.candidates.filter((c) => c.method === "linkset");
+  assert.ok(linksetCandidates.some((c) => c.url === `${base}/dataset1/capabilitylist.xml`));
+  assert.ok(linksetCandidates.every((c) => c.kind === "capability-list"));
+
+  const all = await run(["discover", "--url", base, "--methods", "all", "--format", "json"]);
+  assert.equal(all.status, 0, all.stderr);
+  JSON.parse(all.stdout);
+
+  const bad = await run(["discover", "--url", base, "--methods", "bogus"]);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /unknown discovery method/);
+
+  const strict = await run(["discover", "--url", base, "--methods", "linkset", "--linkset-strict-anchors", "--format", "json"]);
+  assert.equal(strict.status, 0, strict.stderr);
+  const strictUrls = JSON.parse(strict.stdout).candidates.map((c) => c.url);
+  assert.ok(strictUrls.includes(`${base}/dataset1/capabilitylist.xml`));
+  assert.ok(!strictUrls.includes(`${base}/dataset2/capabilitylist.xml`));
 });

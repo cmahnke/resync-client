@@ -104,6 +104,143 @@ describe("ResourceSync discovery", () => {
     expect([...scores].sort((a, b) => b - a)).toEqual(scores);
   });
 
+  it("discovers capability lists via RFC 9264 Link Set documents", async () => {
+    const routes = commonRoutes();
+    routes[`${base}/`] = {
+      body: fixture("discovery.html"),
+      headers: { link: `<${base}/linkset.json>; rel="linkset"; type="application/linkset+json"`, "content-type": "text/html" }
+    };
+    routes[`${base}/linkset.json`] = {
+      body: fixture("linkset.json"),
+      headers: { "content-type": "application/linkset+json" }
+    };
+    const env = environment(routes);
+    const result = await discover(`${base}/`, { environment: env, methods: ["linkset"] });
+    const linksetCandidates = result.candidates.filter((c) => c.method === "linkset");
+    expect(linksetCandidates.map((c) => c.url)).toContain(capabilityListUrl);
+    expect(linksetCandidates.map((c) => c.url)).toContain(`${base}/dataset2/capabilitylist.xml`);
+    expect(linksetCandidates.every((c) => c.kind === "capability-list")).toBe(true);
+    expect(result.probesAttempted).toContain(`${base}/linkset.json`);
+  });
+
+  it("follows HTML <link rel=linkset> and application/linkset documents", async () => {
+    const routes = commonRoutes();
+    routes[`${base}/`] = {
+      body: `<html><head><link rel="linkset" href="${base}/linkset.txt"></head><body></body></html>`,
+      headers: { "content-type": "text/html" }
+    };
+    routes[`${base}/linkset.txt`] = {
+      body: fixture("linkset-format.txt"),
+      headers: { "content-type": "application/linkset" }
+    };
+    routes[`${base}/dataset1/changelist.xml`] = {
+      body: fixture("change-list.xml"),
+      headers: xmlHeaders
+    };
+    const env = environment(routes);
+    const result = await discover(`${base}/`, { environment: env, methods: ["linkset"] });
+    const urls = result.candidates.filter((c) => c.method === "linkset").map((c) => c.url);
+    expect(urls).toContain(`${base}/dataset1/capabilitylist.xml`);
+    expect(urls).toContain(`${base}/dataset1/changelist.xml`);
+  });
+
+  it("prefers the direct Link header over Link Set discovery for the same URL", async () => {
+    const routes = commonRoutes();
+    routes[`${base}/`] = {
+      body: fixture("discovery.html"),
+      headers: {
+        link: `<${capabilityListUrl}>; rel="resourcesync", <${base}/linkset.json>; rel="linkset"; type="application/linkset+json"`,
+        "content-type": "text/html"
+      }
+    };
+    routes[`${base}/linkset.json`] = {
+      body: fixture("linkset.json"),
+      headers: { "content-type": "application/linkset+json" }
+    };
+    const env = environment(routes);
+    const result = await discover(`${base}/`, { environment: env, methods: ["http-link-header", "linkset"] });
+    const candidate = result.candidates.find((c) => c.url === capabilityListUrl);
+    expect(candidate?.method).toBe("http-link-header");
+    expect(new Set(result.candidates.map((c) => c.url)).size).toBe(result.candidates.length);
+  });
+
+  it("follows Link Set links advertised on probed documents", async () => {
+    const routes: Record<string, { body: string; headers?: Record<string, string>; status?: number }> = {
+      [`${base}/.well-known/resourcesync`]: {
+        body: fixture("source-description.xml"),
+        headers: { ...xmlHeaders, link: `<${base}/linkset.json>; rel="linkset"; type="application/linkset+json"` }
+      },
+      [`${base}/`]: { body: fixture("discovery.html"), headers: { "content-type": "text/html" } },
+      [`${base}/linkset.json`]: { body: fixture("linkset.json"), headers: { "content-type": "application/linkset+json" } },
+      [capabilityListUrl]: { body: fixture("capability-list.xml"), headers: xmlHeaders },
+      [`${base}/dataset2/capabilitylist.xml`]: { body: fixture("capability-list.xml"), headers: xmlHeaders }
+    };
+    const result = await discover(`${base}/`, { environment: environment(routes), methods: ["well-known", "linkset"] });
+    expect(result.probesAttempted).toContain(`${base}/linkset.json`);
+    const dataset2 = result.candidates.find((c) => c.url === `${base}/dataset2/capabilitylist.xml`);
+    expect(dataset2?.method).toBe("linkset");
+    const capability = result.candidates.find((c) => c.url === capabilityListUrl);
+    expect(capability?.provenance).toContain("Link Set (RFC 9264)");
+  });
+
+  it("records anchor and profile information in Link Set provenance", async () => {
+    const routes = commonRoutes();
+    routes[`${base}/`] = {
+      body: fixture("discovery.html"),
+      headers: {
+        link: `<${base}/linkset-profile.json>; rel="linkset"; type="application/linkset+json"; profile="${base}/profiles/header"`,
+        "content-type": "text/html"
+      }
+    };
+    routes[`${base}/linkset-profile.json`] = {
+      body: fixture("linkset-profile.json"),
+      headers: { "content-type": "application/linkset+json" }
+    };
+    const result = await discover(`${base}/`, { environment: environment(routes), methods: ["linkset"] });
+    const candidate = result.candidates.find((c) => c.url === capabilityListUrl);
+    expect(candidate?.method).toBe("linkset");
+    expect(candidate?.provenance).toContain("anchor=https://example.com/");
+    expect(candidate?.provenance).toContain(`profile=${base}/profiles/header`);
+    expect(candidate?.provenance).toContain("profile=https://example.com/profiles/resourcesync");
+  });
+
+  it("honors linksetStrictAnchors for third-party anchors", async () => {
+    const buildRoutes = (): Record<string, { body: string; headers?: Record<string, string> }> => ({
+      [`${base}/`]: {
+        body: "<html><body>home</body></html>",
+        headers: { "content-type": "text/html", link: `<${base}/linkset-strict.json>; rel="linkset"; type="application/linkset+json"` }
+      },
+      [`${base}/linkset-strict.json`]: {
+        body: JSON.stringify({
+          linkset: [
+            { anchor: `${base}/`, resourcesync: [{ href: capabilityListUrl }] },
+            { anchor: "https://third-party.example/", resourcelist: [{ href: `${base}/other/resourcelist.xml` }] },
+            { resourcelist: [{ href: `${base}/anchorless/resourcelist.xml` }] }
+          ]
+        }),
+        headers: { "content-type": "application/linkset+json" }
+      },
+      [capabilityListUrl]: { body: fixture("capability-list.xml"), headers: xmlHeaders },
+      [`${base}/other/resourcelist.xml`]: { body: fixture("resource-list.xml"), headers: xmlHeaders },
+      [`${base}/anchorless/resourcelist.xml`]: { body: fixture("resource-list.xml"), headers: xmlHeaders }
+    });
+    const permissive = await discover(`${base}/`, { environment: environment(buildRoutes()), methods: ["linkset"] });
+    const permissiveUrls = permissive.candidates.filter((c) => c.method === "linkset").map((c) => c.url);
+    expect(permissiveUrls).toContain(capabilityListUrl);
+    expect(permissiveUrls).toContain(`${base}/other/resourcelist.xml`);
+    expect(permissiveUrls).toContain(`${base}/anchorless/resourcelist.xml`);
+
+    const strict = await discover(`${base}/`, {
+      environment: environment(buildRoutes()),
+      methods: ["linkset"],
+      linksetStrictAnchors: true
+    });
+    const strictUrls = strict.candidates.filter((c) => c.method === "linkset").map((c) => c.url);
+    expect(strictUrls).toContain(capabilityListUrl);
+    expect(strictUrls).toContain(`${base}/anchorless/resourcelist.xml`);
+    expect(strictUrls).not.toContain(`${base}/other/resourcelist.xml`);
+  });
+
   it("splits concatenated Sitemap directives on one robots.txt line", () => {
     const text = "Sitemap: https://example.com/sitemap.xmlSitemap: https://example.com/resourcelist.xml\n";
     expect(extractSitemapDirectives(text, "https://example.com/")).toEqual([
